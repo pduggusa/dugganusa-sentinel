@@ -9,7 +9,7 @@
 
 **You do you. I do me. We share contexts.**
 
-Your Sentinel workspace keeps its data; the connector pulls the DugganUSA Feed over TAXII 2.1 and shares nothing back.
+Your Sentinel workspace keeps its data. The connector pulls the DugganUSA Feed over TAXII 2.1 and shares nothing back unless you deploy the optional `dugganusa-report-hit` playbook, which sends only the matched indicator value (see [Reporting hits](#reporting-hits-liveness-axis)).
 
 **Ingest the DugganUSA Feed into Microsoft Sentinel via TAXII 2.1. One-click deploy.** Corpus size: [live counts](https://analytics.dugganusa.com/api/v1/search/stats).
 
@@ -32,6 +32,10 @@ az deployment group create \
   --template-file "Solution/Data Connectors/dugganusa-taxii-connector.json" \
   --parameters workspaceName=YOUR_WORKSPACE
 ```
+
+## Microsoft Sentinel Content hub
+
+A Content hub solution, **DugganUSA Threat Intelligence**, is in preparation for the Azure/Azure-Sentinel repository (community-supported). It adds a connector page that deploys this same template, two analytic rules (IP indicator in ASIM network sessions, domain indicator in ASIM DNS activity) and a workbook. Until it is listed, use the Deploy to Azure button above.
 
 ## What's New in 1.4.0 (2026-10-19): verified in a real Sentinel workspace
 
@@ -62,11 +66,11 @@ Feed depth also grew with **OSV malicious-package feeds (npm + PyPI)** and **dai
 
 ## What It Does
 
-- Connects Sentinel to the DugganUSA TAXII 2.1 endpoint
-- Polls every 1/6/12/24 hours (configurable)
-- Populates the `ThreatIntelIndicators` table (Sentinel's current threat-intelligence table)
-- Indicators auto-correlate with CommonSecurityLog, Syslog, AzureActivity, etc.
-- Includes KQL hunting queries for IOC matching and new C2 detection
+- Connects Sentinel to the DugganUSA TAXII 2.1 endpoint (friendly name `DugganUSA`)
+- Polls once a day (default, fits the free tier) or once an hour (paid key); those are the two values the template accepts
+- Populates the `ThreatIntelIndicators` table (Sentinel's current threat-intelligence table). Indicators carry `ValidUntil` and expire on their own: IPs and URLs 30 days, domains 60, file hashes 120, re-sent while they stay listed
+- Microsoft's built-in TI-map analytic rules can use them; filter on `Confidence` for your threshold
+- Installs three hunting queries (below)
 
 ## TAXII 2.1 Endpoint
 
@@ -80,11 +84,15 @@ Manual setup in the portal (Content hub > Threat Intelligence > data connector *
 
 ## Included Hunting Queries
 
+The template installs these three under **Hunting**:
+
+- `dugganusa-what-arrived.kql`: indicators by type, newest arrival and highest confidence (feed health)
 - `dugganusa-ioc-match.kql`: firewall and proxy logs (CommonSecurityLog) against DugganUSA IPs and domains, with a confidence floor you set (default 80)
 - `dugganusa-new-c2.kql`: connections to command-and-control IPs that arrived in the last 6 hours
-- `dugganusa-tor-relay-match.kql`: connections to or from Tor exit relays, from a watchlist
 
-All three were run in our own workspace on 2026-10-19; the first two matched synthetic log rows built from our live indicators.
+The ioc-match and new-c2 queries were run in our own workspace on 2026-10-19 and matched synthetic log rows built from our live indicators.
+
+Not installed by the template: `dugganusa-tor-relay-match.kql` matches connections to or from Tor exit relays. It reads a Sentinel watchlist named `DugganUSA_TorRelays` that the template does **not** create; build and refresh it yourself as the comment at the top of the file describes, then run the query by hand.
 
 ## Reporting hits (liveness axis)
 
@@ -145,6 +153,6 @@ Same DugganUSA Feed, surfaced wherever you live. Open source, MIT licensed, rece
 | [dugganusa-action](https://github.com/pduggusa/dugganusa-action) | GitHub Action |
 | [dredd-mcp](https://github.com/pduggusa/dredd-mcp) | Dredd: pre-flight MCP security |
 
-Backed by the [DugganUSA Feed](https://analytics.dugganusa.com/stix). Numbers are live: [/api/v1/search/stats](https://analytics.dugganusa.com/api/v1/search/stats). Pricing: [analytics.dugganusa.com/stix/pricing](https://analytics.dugganusa.com/pricing). Contact: help@dugganusa.com.
+Backed by the [DugganUSA Feed](https://analytics.dugganusa.com/stix). Numbers are live: [/api/v1/search/stats](https://analytics.dugganusa.com/api/v1/search/stats). Pricing: [analytics.dugganusa.com/pricing](https://analytics.dugganusa.com/pricing). Contact: help@dugganusa.com.
 
 _Threat intelligence you can check._

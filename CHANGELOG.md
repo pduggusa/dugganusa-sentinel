@@ -2,6 +2,12 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.4.1] - 2026-12-02
+
+### Changed
+- Connector friendly name is now `DugganUSA` everywhere (was `DugganUSA-STIX-Feed`), matching the docs and the Content hub solution in preparation. Queries in the docs match either name, so existing connectors keep working.
+- README: polling options are OnceADay or OnceAnHour (the template never offered 1/6/12/24 h); choose OnceADay on a free key (10 queries/day); "shares nothing back" now names the opt-in report-hit playbook; the Tor query is not listed as installed (it needs a watchlist the template does not create); pricing link fixed.
+
 ## [1.4.0] - 2026-10-19
 
 ### Fixed (found by deploying into DugganUSA's own Sentinel workspace)

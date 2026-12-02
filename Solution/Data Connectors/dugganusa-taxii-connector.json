@@ -44,7 +44,7 @@
   "variables": {
     "taxiiServer": "https://analytics.dugganusa.com/api/v1/taxii/",
     "collectionId": "dugganusa-threat-intel",
-    "friendlyName": "DugganUSA-STIX-Feed",
+    "friendlyName": "DugganUSA",
     "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]"
   },
   "resources": [
