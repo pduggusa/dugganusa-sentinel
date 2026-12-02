@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
-  "contentVersion": "1.4.0.0",
+  "contentVersion": "1.4.1.0",
   "metadata": {
     "title": "DugganUSA Threat Intelligence for Microsoft Sentinel",
     "description": "One deployment: the DugganUSA TAXII 2.1 connector plus hunting queries. Needs a Sentinel-enabled workspace and a DugganUSA API key (free at https://analytics.dugganusa.com/stix/register).",
