@@ -94,6 +94,49 @@ The ioc-match and new-c2 queries were run in our own workspace on 2026-10-19 and
 
 Not installed by the template: `dugganusa-tor-relay-match.kql` matches connections to or from Tor exit relays. It reads a Sentinel watchlist named `DugganUSA_TorRelays` that the template does **not** create; build and refresh it yourself as the comment at the top of the file describes, then run the query by hand.
 
+## DUSA case automation: enrich every incident (1.6.0)
+
+**DUSA for Defender** ("DUSA for Microsoft Defender") is the DugganUSA feed plus the automation that makes it cheaper to work an incident. The playbook **`Solution/Playbooks/dugganusa-enrich-incident/azuredeploy.json`** (`DUSA-Enrich-Incident`) runs when an incident is created. It does this for any incident, not just ours:
+
+1. It reads the incident's IP, URL, file-hash and DNS-domain entities. Private addresses are skipped. It never reads accounts, hosts or mailboxes, and never sends them.
+2. It looks up each value in the DugganUSA indicator graph (`/api/v1/search/correlate`, up to 10 per incident by default).
+3. It writes **one comment** with a row per indicator: verdict, confidence, family or actor, source lanes, same-/24 or same-domain neighbors, first and last seen.
+4. It tags the incident `DUSA:<verdict>`, so automation rules, queues and workbooks can filter on our verdict.
+5. In `tag-and-raise` mode, it raises severity to **High** only when an indicator is DugganUSA **observed** (our sensors) or **curated** (our research) at or above the confidence floor (default 80), and says why in a second comment. It **never lowers severity and never closes an incident.**
+
+| Verdict | Meaning |
+|---|---|
+| `observed` | Seen by DugganUSA sensors (edge, honeypot) |
+| `curated` | DugganUSA research, attributed to a family or actor |
+| `feed` | A public list we redistribute, named at its source |
+| `reference-only` | Named in public proof-of-concept code or vendor research: a reference, not a detection |
+| `block-coverage` | A range we carry covers it; no exact record |
+| `adjacent-only` | Not held, but its /24 or registrable domain is |
+| `not-held` | No record |
+| `unknown` | The lookup failed or was incomplete. **Never read it as clean.** |
+
+Modes: `comment-only`, `tag-only` (default), `tag-and-raise`. The lookup needs a **Pro** key: `correlate` answers a Free key with 403, and every row would read `unknown`.
+
+```bash
+az deployment group create -g <rg-with-your-workspace> \
+  --template-file "Solution/Playbooks/dugganusa-enrich-incident/azuredeploy.json" \
+  --parameters DugganUSAKey=@key.txt Mode=tag-only
+```
+
+Then attach it with an automation rule: **Automation > Create > Automation rule**, trigger **When incident is created**, action **Run playbook > DUSA-Enrich-Incident**. Sentinel needs the **Microsoft Sentinel Automation Contributor** role on the playbook's resource group (the portal offers to grant it). The template gives the playbook's managed identity **Microsoft Sentinel Responder** on the same resource group so it can comment and tag; set `GrantResponderRole=false` if you assign roles yourself. Logic Apps bills each run (Consumption plan); the automation rule does not run anything else.
+
+Verified 2026-12-03 in DugganUSA's own workspace on a test incident with an observed IP, a curated domain, a not-held IP, a crafted URL and a private address. The private address was skipped and the crafted URL was HTML-escaped. The comment, all three tags and the Low to High raise were read back through the Sentinel API.
+
+### Less noise from sign-ins, and a day-one retro-hunt
+
+`Solution/Analytic Rules/azuredeploy.json` installs two analytic rules and one hunting query into your workspace (one parameter: the workspace name):
+
+- **DugganUSA - working credential used from a DugganUSA IP indicator** (High, hourly). It fires when a sign-in from a listed address succeeds (ResultType 0), or when the password is accepted and MFA stops it (50074, 50076). Either way, the credential works.
+- **DugganUSA - daily digest of failed sign-ins from DugganUSA IP indicators** (Informational, once a day, one alert). Every other failure from listed addresses goes here, so a password spray is recorded without paging anyone. Sign-in interruptions are left out: keep me signed in (50140), password reset or registration (50125) and device authentication (50097, 50129).
+- **DugganUSA - retro-hunt** (hunting query, also at `Solution/Hunting Queries/dugganusa-retro-hunt.kql`). It checks which active DugganUSA IP and domain indicators already appear in the last 30 days of your sign-ins, Defender for Endpoint network events, email URLs and clicks, Windows DNS, CEF firewalls, Microsoft 365 activity and Azure activity. Tables you do not have are skipped. Run it once after connecting, then monthly.
+
+All three require the TAXII connector above; the sign-in rules also need Entra ID sign-in logs in the workspace. Deploying this replaces the older "sign-in attempt" rule from the Content hub solution draft, which alerted on every failure. Disable that one if you have it.
+
 ## Reporting hits (liveness axis)
 
 The playbook **`Solution/Playbooks/dugganusa-report-hit/azuredeploy.json`** closes the **Liveness** axis. Deploy it as a Microsoft Sentinel automation playbook (Logic App), then attach it to an analytics rule (or run it on-demand from an incident). On an incident it extracts the IP and URL indicator entities and POSTs them to `POST /api/v1/feed/hit` (`consumer_kind: sentinel`).

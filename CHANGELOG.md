@@ -2,6 +2,12 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.6.0] - 2026-12-03
+
+### Added
+- `DUSA-Enrich-Incident` playbook (`Solution/Playbooks/dugganusa-enrich-incident`). On incident creation it looks up each IP, URL, file-hash and DNS-domain entity in the DugganUSA indicator graph and writes one comment (verdict, confidence, family or actor, lanes, neighbors, first and last seen). It tags the incident `DUSA:<verdict>`, and in `tag-and-raise` mode raises severity to High on DugganUSA observed or curated evidence at or above a confidence floor. It never lowers severity or closes an incident, a failed lookup reads `unknown`, never clean, and only indicator values are sent. Verified in DugganUSA's own workspace.
+- `Solution/Analytic Rules/azuredeploy.json`: "working credential used from a DugganUSA IP indicator" (High: success, or password accepted at MFA) and "daily digest of failed sign-ins" (Informational, one alert a day, sign-in interruptions excluded), plus the 30-day retro-hunt hunting query (`Solution/Hunting Queries/dugganusa-retro-hunt.kql`). Generated from the Content hub solution YAML. Deployed and enabled in DugganUSA's own workspace.
+
 ## [1.5.0] - 2026-12-03
 
 ### Added

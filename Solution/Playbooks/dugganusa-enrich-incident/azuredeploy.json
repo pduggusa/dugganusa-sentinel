@@ -1,0 +1,522 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "title": "DUSA - Enrich Incident (DugganUSA for Microsoft Defender)",
+    "description": "Microsoft Sentinel playbook. On a new incident it looks up each IP, URL, file hash and DNS-domain entity in the DugganUSA indicator graph and writes one comment: verdict (observed, curated, feed, reference-only, block-coverage, adjacent-only, not-held, unknown), confidence, family or actor, source lanes, same-/24 or same-domain neighbors, and first/last seen. It tags the incident DUSA:<verdict>. In tag-and-raise mode it raises severity to High only when an indicator is DugganUSA observed or curated at or above the confidence floor; it never lowers severity and never closes an incident. A failed lookup is written as unknown, never as clean. Sends only indicator values; accounts, hosts and mailboxes are never read. Requires a DugganUSA Pro key (correlate).",
+    "author": "DugganUSA LLC",
+    "support": {
+      "tier": "Partner",
+      "email": "support@dugganusa.com"
+    }
+  },
+  "parameters": {
+    "PlaybookName": {
+      "type": "string",
+      "defaultValue": "DUSA-Enrich-Incident"
+    },
+    "DugganUSAKey": {
+      "type": "securestring",
+      "metadata": {
+        "description": "DugganUSA Pro key (Bearer). correlate returns 403 to a Free key, and the comment would read unknown for every indicator."
+      }
+    },
+    "Mode": {
+      "type": "string",
+      "defaultValue": "tag-only",
+      "allowedValues": [
+        "comment-only",
+        "tag-only",
+        "tag-and-raise"
+      ],
+      "metadata": {
+        "description": "comment-only: comment, nothing else. tag-only: comment and DUSA:<verdict> tags. tag-and-raise: also raise severity to High on strong evidence. Never lowers, never closes."
+      }
+    },
+    "SeverityConfidenceFloor": {
+      "type": "int",
+      "defaultValue": 80,
+      "minValue": 0,
+      "maxValue": 95
+    },
+    "MaxIndicators": {
+      "type": "int",
+      "defaultValue": 10,
+      "minValue": 1,
+      "maxValue": 25,
+      "metadata": {
+        "description": "Lookups per incident (each is one DugganUSA query)."
+      }
+    },
+    "GrantResponderRole": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Give the playbook identity Microsoft Sentinel Responder on this resource group so it can comment and tag. Needs Owner or User Access Administrator; set false and grant it by hand otherwise."
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Web/connections",
+      "apiVersion": "2016-06-01",
+      "name": "[concat('azuresentinel-', parameters('PlaybookName'))]",
+      "location": "[resourceGroup().location]",
+      "kind": "V1",
+      "properties": {
+        "displayName": "[concat('azuresentinel-', parameters('PlaybookName'))]",
+        "customParameterValues": {},
+        "parameterValueType": "Alternative",
+        "api": {
+          "id": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Web/locations/', resourceGroup().location, '/managedApis/azuresentinel')]"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Logic/workflows",
+      "apiVersion": "2019-05-01",
+      "name": "[parameters('PlaybookName')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "hidden-SentinelTemplateName": "DUSA-Enrich-Incident",
+        "hidden-SentinelTemplateVersion": "1.0"
+      },
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Web/connections', concat('azuresentinel-', parameters('PlaybookName')))]"
+      ],
+      "properties": {
+        "state": "Enabled",
+        "definition": {
+          "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {
+            "$connections": {
+              "type": "Object",
+              "defaultValue": {}
+            },
+            "ApiBase": {
+              "type": "String",
+              "defaultValue": "https://analytics.dugganusa.com"
+            },
+            "DusaKey": {
+              "type": "SecureString",
+              "defaultValue": "[parameters('DugganUSAKey')]"
+            },
+            "Mode": {
+              "type": "String",
+              "defaultValue": "[parameters('Mode')]"
+            },
+            "SeverityConfidenceFloor": {
+              "type": "Int",
+              "defaultValue": "[parameters('SeverityConfidenceFloor')]"
+            },
+            "MaxIndicators": {
+              "type": "Int",
+              "defaultValue": "[parameters('MaxIndicators')]"
+            }
+          },
+          "triggers": {
+            "Microsoft_Sentinel_incident": {
+              "type": "ApiConnectionWebhook",
+              "inputs": {
+                "body": {
+                  "callback_url": "@{listCallbackUrl()}"
+                },
+                "host": {
+                  "connection": {
+                    "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                  }
+                },
+                "path": "/incident-creation"
+              }
+            }
+          },
+          "actions": {
+            "Init_rows": {
+              "type": "InitializeVariable",
+              "runAfter": {},
+              "inputs": {
+                "variables": [
+                  {
+                    "name": "Rows",
+                    "type": "array",
+                    "value": []
+                  }
+                ]
+              }
+            },
+            "Init_lines": {
+              "type": "InitializeVariable",
+              "runAfter": {
+                "Init_rows": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "variables": [
+                  {
+                    "name": "Lines",
+                    "type": "string",
+                    "value": ""
+                  }
+                ]
+              }
+            },
+            "Select_values": {
+              "type": "Select",
+              "runAfter": {
+                "Init_lines": [
+                  "Succeeded"
+                ]
+              },
+              "description": "Indicator-shaped entities only: IP, URL, file hash, DNS domain. Accounts, hosts and mailboxes are never read or sent.",
+              "inputs": {
+                "from": "@coalesce(triggerBody()?['object']?['properties']?['relatedEntities'], json('[]'))",
+                "select": "@if(equals(item()?['kind'], 'Ip'), coalesce(item()?['properties']?['address'], ''), if(equals(item()?['kind'], 'Url'), coalesce(item()?['properties']?['url'], ''), if(equals(item()?['kind'], 'FileHash'), coalesce(item()?['properties']?['hashValue'], ''), if(equals(item()?['kind'], 'DnsResolution'), coalesce(item()?['properties']?['domainName'], ''), ''))))"
+              }
+            },
+            "Filter_values": {
+              "type": "Query",
+              "runAfter": {
+                "Select_values": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "from": "@union(body('Select_values'), json('[]'))",
+                "where": "@and(not(empty(item())), not(startsWith(item(), '10.')), not(startsWith(item(), '192.168.')), not(startsWith(item(), '127.')), not(startsWith(item(), '169.254.')), not(equals(item(), '::1')), not(startsWith(toLower(item()), 'fe80:')))"
+              }
+            },
+            "Compose_values": {
+              "type": "Compose",
+              "runAfter": {
+                "Filter_values": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": "@take(body('Filter_values'), parameters('MaxIndicators'))"
+            },
+            "Condition_any": {
+              "type": "If",
+              "runAfter": {
+                "Compose_values": [
+                  "Succeeded"
+                ]
+              },
+              "expression": {
+                "and": [
+                  {
+                    "greater": [
+                      "@length(outputs('Compose_values'))",
+                      0
+                    ]
+                  }
+                ]
+              },
+              "else": {
+                "actions": {}
+              },
+              "actions": {
+                "For_each_value": {
+                  "type": "Foreach",
+                  "foreach": "@outputs('Compose_values')",
+                  "runtimeConfiguration": {
+                    "concurrency": {
+                      "repetitions": 1
+                    }
+                  },
+                  "actions": {
+                    "DUSA_correlate": {
+                      "type": "Http",
+                      "inputs": {
+                        "method": "GET",
+                        "uri": "@{parameters('ApiBase')}/api/v1/search/correlate?q=@{encodeUriComponent(item())}",
+                        "headers": {
+                          "Authorization": "@{concat('Bearer ', parameters('DusaKey'))}",
+                          "Accept": "application/json"
+                        },
+                        "retryPolicy": {
+                          "type": "fixed",
+                          "count": 2,
+                          "interval": "PT10S"
+                        }
+                      }
+                    },
+                    "DUSA_row": {
+                      "type": "Compose",
+                      "runAfter": {
+                        "DUSA_correlate": [
+                          "Succeeded",
+                          "Failed",
+                          "TimedOut"
+                        ]
+                      },
+                      "inputs": {
+                        "value": "@item()",
+                        "http": "@coalesce(outputs('DUSA_correlate')?['statusCode'], 0)",
+                        "verdict": "@if(not(equals(coalesce(outputs('DUSA_correlate')?['statusCode'], 0), 200)), 'unknown', if(equals(body('DUSA_correlate')?['data']?['incomplete'], true), 'unknown', if(equals(body('DUSA_correlate')?['data']?['held'], true), coalesce(body('DUSA_correlate')?['data']?['held_basis'], 'held'), if(equals(body('DUSA_correlate')?['data']?['block_coverage'], true), 'block-coverage', if(equals(body('DUSA_correlate')?['data']?['strength'], 'adjacent-only'), 'adjacent-only', 'not-held')))))",
+                        "strength": "@coalesce(body('DUSA_correlate')?['data']?['strength'], '')",
+                        "confidence": "@coalesce(body('DUSA_correlate')?['data']?['node']?['max_confidence'], 0)",
+                        "family": "@coalesce(body('DUSA_correlate')?['data']?['node']?['malware_family'], '')",
+                        "actor": "@coalesce(body('DUSA_correlate')?['data']?['node']?['actor'], '')",
+                        "lanes": "@join(coalesce(body('DUSA_correlate')?['data']?['lanes'], json('[]')), ', ')",
+                        "first_seen": "@coalesce(body('DUSA_correlate')?['data']?['node']?['first_seen'], '')",
+                        "last_seen": "@coalesce(body('DUSA_correlate')?['data']?['node']?['last_seen'], '')",
+                        "neighbors": "@if(equals(body('DUSA_correlate')?['data']?['neighbors']?['truncated'], true), '200+', string(coalesce(body('DUSA_correlate')?['data']?['neighbors']?['count'], 0)))",
+                        "neighbor_basis": "@coalesce(body('DUSA_correlate')?['data']?['neighbors']?['key'], '')"
+                      }
+                    },
+                    "Append_row": {
+                      "type": "AppendToArrayVariable",
+                      "runAfter": {
+                        "DUSA_row": [
+                          "Succeeded"
+                        ]
+                      },
+                      "inputs": {
+                        "name": "Rows",
+                        "value": "@outputs('DUSA_row')"
+                      }
+                    },
+                    "Append_line": {
+                      "type": "AppendToStringVariable",
+                      "runAfter": {
+                        "Append_row": [
+                          "Succeeded"
+                        ]
+                      },
+                      "inputs": {
+                        "name": "Lines",
+                        "value": "@{concat('<tr><td><code>', replace(replace(replace(replace(string(outputs('DUSA_row')?['value']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'), '</code></td><td><b>', outputs('DUSA_row')?['verdict'], '</b></td><td>', if(greater(outputs('DUSA_row')?['confidence'], 0), string(outputs('DUSA_row')?['confidence']), ''), '</td><td>', replace(replace(replace(replace(string(outputs('DUSA_row')?['family']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'), if(empty(outputs('DUSA_row')?['actor']), '', concat(' / ', replace(replace(replace(replace(string(outputs('DUSA_row')?['actor']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'))), '</td><td>', replace(replace(replace(replace(string(outputs('DUSA_row')?['lanes']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'), '</td><td>', if(equals(outputs('DUSA_row')?['neighbors'], '0'), '', concat(outputs('DUSA_row')?['neighbors'], ' in ', replace(replace(replace(replace(string(outputs('DUSA_row')?['neighbor_basis']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'))), '</td><td>', if(empty(outputs('DUSA_row')?['first_seen']), '', concat(substring(outputs('DUSA_row')?['first_seen'], 0, 10), ' to ', substring(outputs('DUSA_row')?['last_seen'], 0, 10))), if(equals(outputs('DUSA_row')?['verdict'], 'unknown'), concat(' (HTTP ', string(outputs('DUSA_row')?['http']), ')'), ''), '</td></tr>')}"
+                      }
+                    }
+                  }
+                },
+                "Filter_strong": {
+                  "type": "Query",
+                  "runAfter": {
+                    "For_each_value": [
+                      "Succeeded",
+                      "Failed"
+                    ]
+                  },
+                  "description": "Strong = DugganUSA's own sensors or research at or above the confidence floor. Feed and reference-only never raise severity.",
+                  "inputs": {
+                    "from": "@variables('Rows')",
+                    "where": "@and(or(equals(item()?['verdict'], 'observed'), equals(item()?['verdict'], 'curated')), greaterOrEquals(int(item()?['confidence']), parameters('SeverityConfidenceFloor')))"
+                  }
+                },
+                "Select_tags": {
+                  "type": "Select",
+                  "runAfter": {
+                    "Filter_strong": [
+                      "Succeeded"
+                    ]
+                  },
+                  "inputs": {
+                    "from": "@union(variables('Rows'), json('[]'))",
+                    "select": "@concat('DUSA:', item()?['verdict'])"
+                  }
+                },
+                "Select_tag_objects": {
+                  "type": "Select",
+                  "runAfter": {
+                    "Select_tags": [
+                      "Succeeded"
+                    ]
+                  },
+                  "inputs": {
+                    "from": "@union(body('Select_tags'), json('[]'))",
+                    "select": {
+                      "Tag": "@item()"
+                    }
+                  }
+                },
+                "Add_comment": {
+                  "type": "ApiConnection",
+                  "runAfter": {
+                    "Select_tag_objects": [
+                      "Succeeded"
+                    ]
+                  },
+                  "inputs": {
+                    "host": {
+                      "connection": {
+                        "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                      }
+                    },
+                    "method": "post",
+                    "path": "/Incidents/Comment",
+                    "body": {
+                      "incidentArmId": "@triggerBody()?['object']?['id']",
+                      "message": "<p><b>DUSA enrichment</b> (DugganUSA for Microsoft Defender), @{length(variables('Rows'))} indicator(s), @{utcNow()}</p><table><tr><th>Indicator</th><th>Verdict</th><th>Confidence</th><th>Family / actor</th><th>Lanes</th><th>Neighbors</th><th>Seen</th></tr>@{variables('Lines')}</table><p><small><b>Verdicts:</b> observed = seen by DugganUSA sensors; curated = DugganUSA research; feed = a public list we redistribute, named at its source; reference-only = named in public proof-of-concept code or vendor research, not a detection; block-coverage = a range we carry covers it, no exact record; adjacent-only = not held, but its /24 or registrable domain is; not-held = no record; <b>unknown = the lookup failed or was incomplete. It is NOT clean.</b> Confidence is 0 to 95 by design. Lookups use your DugganUSA key against /api/v1/search/correlate (Pro). Detail: https://docs.dugganusa.com/siem/sentinel/</small></p>"
+                    }
+                  }
+                },
+                "Condition_tag": {
+                  "type": "If",
+                  "runAfter": {
+                    "Add_comment": [
+                      "Succeeded",
+                      "Failed"
+                    ]
+                  },
+                  "expression": {
+                    "and": [
+                      {
+                        "not": {
+                          "equals": [
+                            "@parameters('Mode')",
+                            "comment-only"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "actions": {
+                    "Update_incident_tags": {
+                      "type": "ApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connection": {
+                            "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                          }
+                        },
+                        "method": "put",
+                        "path": "/Incidents",
+                        "body": {
+                          "incidentArmId": "@triggerBody()?['object']?['id']",
+                          "tagsToAdd": {
+                            "TagsToAdd": "@body('Select_tag_objects')"
+                          }
+                        }
+                      }
+                    },
+                    "Condition_raise": {
+                      "type": "If",
+                      "runAfter": {
+                        "Update_incident_tags": [
+                          "Succeeded",
+                          "Failed"
+                        ]
+                      },
+                      "expression": {
+                        "and": [
+                          {
+                            "equals": [
+                              "@parameters('Mode')",
+                              "tag-and-raise"
+                            ]
+                          },
+                          {
+                            "greater": [
+                              "@length(body('Filter_strong'))",
+                              0
+                            ]
+                          },
+                          {
+                            "not": {
+                              "equals": [
+                                "@triggerBody()?['object']?['properties']?['severity']",
+                                "High"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "else": {
+                        "actions": {}
+                      },
+                      "actions": {
+                        "Raise_severity": {
+                          "type": "ApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connection": {
+                                "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                              }
+                            },
+                            "method": "put",
+                            "path": "/Incidents",
+                            "body": {
+                              "incidentArmId": "@triggerBody()?['object']?['id']",
+                              "severity": "High"
+                            }
+                          }
+                        },
+                        "Comment_raise": {
+                          "type": "ApiConnection",
+                          "runAfter": {
+                            "Raise_severity": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": {
+                            "host": {
+                              "connection": {
+                                "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                              }
+                            },
+                            "method": "post",
+                            "path": "/Incidents/Comment",
+                            "body": {
+                              "incidentArmId": "@triggerBody()?['object']?['id']",
+                              "message": "<p><b>DUSA</b>: severity raised to High from @{triggerBody()?['object']?['properties']?['severity']} because @{length(body('Filter_strong'))} indicator(s) are DugganUSA observed or curated at confidence @{parameters('SeverityConfidenceFloor')} or higher. Set the playbook Mode to tag-only to stop severity changes.</p>"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "outputs": {}
+        },
+        "parameters": {
+          "$connections": {
+            "value": {
+              "azuresentinel": {
+                "connectionId": "[resourceId('Microsoft.Web/connections', concat('azuresentinel-', parameters('PlaybookName')))]",
+                "connectionName": "[concat('azuresentinel-', parameters('PlaybookName'))]",
+                "id": "[concat('/subscriptions/', subscription().subscriptionId, '/providers/Microsoft.Web/locations/', resourceGroup().location, '/managedApis/azuresentinel')]",
+                "connectionProperties": {
+                  "authentication": {
+                    "type": "ManagedServiceIdentity"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "condition": "[parameters('GrantResponderRole')]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(resourceGroup().id, parameters('PlaybookName'), 'sentinel-responder')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Logic/workflows', parameters('PlaybookName'))]"
+      ],
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '3e150937-b8fe-4cfb-8069-0eaf05ecd056')]",
+        "principalId": "[reference(resourceId('Microsoft.Logic/workflows', parameters('PlaybookName')), '2019-05-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      }
+    }
+  ],
+  "outputs": {
+    "playbookResourceId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Logic/workflows', parameters('PlaybookName'))]"
+    }
+  }
+}
