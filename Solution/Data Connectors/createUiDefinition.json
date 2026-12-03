@@ -1,0 +1,123 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/0.1.2-preview/CreateUIDefinition.MultiVm.json#",
+  "handler": "Microsoft.Azure.CreateUIDef",
+  "version": "0.1.2-preview",
+  "parameters": {
+    "config": {
+      "isWizard": false,
+      "basics": {
+        "description": "Connect the DugganUSA threat intelligence feed (TAXII 2.1) to Microsoft Sentinel. Pick the subscription and resource group that hold your Sentinel workspace, then pick the workspace.",
+        "location": {
+          "visible": false
+        },
+        "resourceGroup": {
+          "allowExisting": true
+        }
+      }
+    },
+    "basics": [
+      {
+        "name": "workspacesApi",
+        "type": "Microsoft.Solutions.ArmApiControl",
+        "request": {
+          "method": "GET",
+          "path": "[concat(subscription().id, '/resourceGroups/', resourceGroup().name, '/providers/Microsoft.OperationalInsights/workspaces?api-version=2022-10-01')]"
+        }
+      },
+      {
+        "name": "workspace",
+        "type": "Microsoft.Common.DropDown",
+        "label": "Microsoft Sentinel workspace",
+        "toolTip": "Log Analytics workspaces in the selected resource group that your account can read.",
+        "filter": true,
+        "constraints": {
+          "required": true,
+          "allowedValues": "[map(basics('workspacesApi').value, (item) => parse(concat('{\"label\":\"', item.name, ' (', item.location, ')\",\"value\":\"', item.name, '\"}')))]"
+        },
+        "visible": "[not(empty(basics('workspacesApi').value))]"
+      },
+      {
+        "name": "noWorkspace",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": "[empty(basics('workspacesApi').value)]",
+        "options": {
+          "icon": "Warning",
+          "text": "No Log Analytics workspace you can read is in this resource group. Choose the resource group that holds your Microsoft Sentinel workspace, or ask an admin for read access to it."
+        }
+      },
+      {
+        "name": "sentinelApi",
+        "type": "Microsoft.Solutions.ArmApiControl",
+        "condition": "[not(empty(basics('workspace')))]",
+        "request": {
+          "method": "GET",
+          "path": "[concat(subscription().id, '/resourceGroups/', resourceGroup().name, '/providers/Microsoft.OperationalInsights/workspaces/', basics('workspace'), '/providers/Microsoft.SecurityInsights/onboardingStates?api-version=2024-03-01')]"
+        }
+      },
+      {
+        "name": "noSentinel",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": "[and(not(empty(basics('workspace'))), empty(basics('sentinelApi').value))]",
+        "options": {
+          "icon": "Warning",
+          "text": "Microsoft Sentinel does not appear to be enabled on this workspace (or your account cannot read its Sentinel settings). The connector needs Sentinel on the workspace. Enable it first, or pick another workspace.",
+          "uri": "https://learn.microsoft.com/azure/sentinel/quickstart-onboard"
+        }
+      },
+      {
+        "name": "apiKey",
+        "type": "Microsoft.Common.PasswordBox",
+        "label": {
+          "password": "DugganUSA API key",
+          "confirmPassword": "Confirm API key"
+        },
+        "toolTip": "Your DugganUSA API key. A free key works with the once-a-day schedule.",
+        "options": {
+          "hideConfirmation": true
+        },
+        "constraints": {
+          "required": true,
+          "regex": "^\\S{16,256}$",
+          "validationMessage": "Paste the whole key, with no spaces."
+        }
+      },
+      {
+        "name": "keyHelp",
+        "type": "Microsoft.Common.TextBlock",
+        "options": {
+          "text": "No key yet? Registration is free.",
+          "link": {
+            "label": "Get a free DugganUSA API key",
+            "uri": "https://analytics.dugganusa.com/stix/register?utm_source=azure&utm_medium=deploy&utm_campaign=sentinel-connector"
+          }
+        }
+      },
+      {
+        "name": "pollingFrequency",
+        "type": "Microsoft.Common.DropDown",
+        "label": "How often to poll",
+        "defaultValue": "Once a day (free key)",
+        "toolTip": "Once a day fits the free tier. Choose once an hour with a paid key.",
+        "constraints": {
+          "required": true,
+          "allowedValues": [
+            {
+              "label": "Once a day (free key)",
+              "value": "OnceADay"
+            },
+            {
+              "label": "Once an hour (paid key)",
+              "value": "OnceAnHour"
+            }
+          ]
+        }
+      }
+    ],
+    "steps": [],
+    "outputs": {
+      "workspaceName": "[basics('workspace')]",
+      "apiKey": "[basics('apiKey')]",
+      "pollingFrequency": "[basics('pollingFrequency')]"
+    }
+  }
+}

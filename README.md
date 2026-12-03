@@ -15,9 +15,9 @@ Your Sentinel workspace keeps its data. The connector pulls the DugganUSA Feed o
 
 ## Deploy (one step, two inputs)
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FData%2520Connectors%2Fdugganusa-taxii-connector.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FData%2520Connectors%2Fdugganusa-taxii-connector.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FData%2520Connectors%2FcreateUiDefinition.json)
 
-You need a workspace with Microsoft Sentinel enabled and a DugganUSA API key ([free](https://analytics.dugganusa.com/stix/register)). Pick the workspace's resource group, type the workspace name, paste the key. That's it. The deployment creates:
+You need a workspace with Microsoft Sentinel enabled and a DugganUSA API key ([free](https://analytics.dugganusa.com/stix/register)). Pick the workspace's resource group, pick the workspace from the list, paste the key. That's it. The deployment creates:
 
 - the **Threat intelligence - TAXII** connector for our feed, polling **once a day** and importing the **last 7 days** by default, which fits the free tier (choose hourly with a paid key);
 - three hunting queries under **Hunting**: *What arrived (feed health)*, *IOC match (firewall and proxy logs)* and *New C2 in the last 6 hours*.

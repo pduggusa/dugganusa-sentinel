@@ -2,6 +2,11 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.5.0] - 2026-12-03
+
+### Added
+- `createUiDefinition.json` for the Deploy to Azure button. The workspace is now a dropdown of the Log Analytics workspaces in the chosen resource group that the signed-in account can read, instead of a free-text name that failed with `ResourceNotFound` on a typo. The form warns when the resource group has no readable workspace and when Sentinel is not enabled on the chosen one, masks the API key and checks its shape, and offers the polling options as a labeled dropdown. The template itself is unchanged, so CLI deployments work as before.
+
 ## [1.4.1] - 2026-12-02
 
 ### Changed
