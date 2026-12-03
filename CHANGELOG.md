@@ -2,6 +2,15 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.6.2] - 2026-12-03
+
+### Added
+- **Leaked-secret detection.** New analytic rule "DugganUSA - key-shaped secret written to your logs" (hourly) and a 30-day sweep hunting query. They cover AWS, GitHub, Slack, Stripe, Anthropic, OpenAI, Google, npm, Azure storage keys and SAS, PEM private keys, DugganUSA keys, JWTs and bearer tokens, across 15 common tables. Alerts carry a SHA-256 fingerprint and a short hint, never the secret. There is one incident per secret, severity depends on the type, and each alert links to the issuer's rotation page.
+
+### Security
+- enrich-incident runs the private-address checks on every value, including a URL whose host is an IP literal (`http://10.0.0.5/...` was sent in 1.6.1), and drops IPv4-mapped IPv6 and bracketed hosts. IPv6 ULA checks apply only to values containing a colon, so domains such as `fdic.gov` are not dropped.
+- Both playbooks get **Key Vault Secrets User on their one secret**, not on the whole vault.
+
 ## [1.6.1] - 2026-12-03
 
 ### Security

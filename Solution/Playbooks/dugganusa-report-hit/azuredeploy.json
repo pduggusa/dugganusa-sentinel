@@ -286,10 +286,11 @@
     {
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
-      "scope": "[concat('Microsoft.KeyVault/vaults/', parameters('KeyVaultName'))]",
-      "name": "[guid(resourceGroup().id, parameters('KeyVaultName'), parameters('PlaybookName'), 'kv-secrets-user')]",
+      "scope": "[concat('Microsoft.KeyVault/vaults/', parameters('KeyVaultName'), '/secrets/', parameters('SecretName'))]",
+      "name": "[guid(resourceGroup().id, parameters('KeyVaultName'), parameters('SecretName'), parameters('PlaybookName'), 'kv-secret-user')]",
       "dependsOn": [
-        "[resourceId('Microsoft.Logic/workflows', parameters('PlaybookName'))]"
+        "[resourceId('Microsoft.Logic/workflows', parameters('PlaybookName'))]",
+        "[resourceId('Microsoft.KeyVault/vaults/secrets', parameters('KeyVaultName'), parameters('SecretName'))]"
       ],
       "properties": {
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')]",

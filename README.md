@@ -142,6 +142,19 @@ Verified 2026-12-03 in DugganUSA's own workspace on a test incident with an obse
 
 All three require the TAXII connector above; the sign-in rules also need Entra ID sign-in logs in the workspace. Deploying this replaces the older "sign-in attempt" rule from the Content hub solution draft, which alerted on every failure. Disable that one if you have it.
 
+### Secrets leaked into your logs
+
+The same template installs **DugganUSA - key-shaped secret written to your logs** (hourly) and the hunting query **DugganUSA - key-shaped secrets already in your logs (30-day sweep)** (also `Solution/Hunting Queries/dugganusa-leaked-secret-sweep.kql`). Run the sweep once on install.
+
+They look for keys and tokens in recognized formats in the tables where they usually end up: Azure diagnostics, Syslog, Windows and Defender process command lines, CEF firewall logs, Azure activity, Application Insights, Functions, App Service, Container Apps, AKS and IIS. The formats are AWS access keys, GitHub tokens, Slack tokens, Stripe live keys, Anthropic, OpenAI and Google API keys, npm tokens, Azure storage account keys and SAS signatures, PEM private keys, DugganUSA keys, JWTs and opaque bearer tokens.
+
+- **The alert never contains the secret.** Alerts are copied to email, Teams and ticketing, so copying the secret would leak it again. You get the type, the tables and columns, a hint (at most one sixth of the value, capped at 8 characters) and a **fingerprint**: the first 16 hex characters of the SHA-256 of the exact value. Check a key you hold with `printf %s "$KEY" | shasum -a 256 | cut -c1-16`.
+- **One incident per secret.** Repeat sightings of the same fingerprint within 7 days join the same incident.
+- **Severity by type:** High for keys and private keys, Medium for JWTs, bearer tokens, SAS signatures and Slack tokens. Each alert carries a `RotateAt` link to the issuer's rotation page.
+- Tables you do not have are skipped. Documented example keys (such as AWS's `...EXAMPLE` keys) are ignored.
+
+Why it exists: on 2026-12-03 our own 1.6.0 playbook wrote a DugganUSA key into its Logic App definition. We caught it in testing and rotated the key, then built the detection. Sweeping our own container and diagnostics logs (3.1 million lines over 30 days) found no secrets. A synthetic test confirmed the rule finds every one of these formats, and that none of the 16 test alerts, their incidents or their entities carried a secret or any fragment of one beyond the hint.
+
 ## Reporting hits (liveness axis)
 
 The playbook **`Solution/Playbooks/dugganusa-report-hit/azuredeploy.json`** closes the **Liveness** axis. Deploy it as a Microsoft Sentinel automation playbook (Logic App), then attach it to an analytics rule (or run it on-demand from an incident). On an incident it extracts the IP and URL indicator entities and POSTs them to `POST /api/v1/feed/hit` (`consumer_kind: sentinel`).
