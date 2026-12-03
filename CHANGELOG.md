@@ -2,6 +2,16 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.6.1] - 2026-12-03
+
+### Security
+- **Both playbooks now read the DugganUSA key from your Key Vault with their managed identity.** 1.6.0 (enrich-incident) and every earlier report-hit stored the key as the default value of a workflow parameter. Anyone with read access to the Logic App could see it in the definition and in its saved versions, and 1.6.0 also recorded it in run history. Found in our own test deployment before any announcement. **If you deployed either playbook before 1.6.1, rotate the key (DugganUSA dashboard or email support@dugganusa.com) and redeploy.** Deleting and recreating the Logic App removes the old versions and runs that still hold it.
+- The HTTP actions that carry the key mark their inputs (and the Key Vault read, its outputs) as secure, so the key is not kept in run history.
+- enrich-incident sends less: only the host of a URL entity (never its path, query string or fragment), and it no longer sends 172.16.0.0/12, 100.64.0.0/10, IPv6 ULA, single-label names, internal suffixes, or domains you list in the new `SkipDomains` parameter. Tested against 21 synthetic entities: tokens in URLs, user:password@host, private and reserved ranges, internal names, and accounts and hosts that must never be sent.
+
+### Fixed
+- Sign-in rules fail closed. The digest now counts ONLY result codes known to mean the credential was rejected (50126, 50053, 50034, 50056, 50057, 50064, 50128, 50059). Every other outcome alerts at High: success, a password accepted and then stopped by MFA, Conditional Access or an interruption (keep me signed in, password reset, device authentication, expired password), and any unrecognized code. In 1.6.0 those interruptions were excluded from both rules, so a working credential could go unalerted. The digest also lost its 50-row cap, which let a large spray push other addresses out.
+
 ## [1.6.0] - 2026-12-03
 
 ### Added

@@ -3,7 +3,7 @@
   "contentVersion": "1.0.0.0",
   "metadata": {
     "title": "DUSA - Enrich Incident (DugganUSA for Microsoft Defender)",
-    "description": "Microsoft Sentinel playbook. On a new incident it looks up each IP, URL, file hash and DNS-domain entity in the DugganUSA indicator graph and writes one comment: verdict (observed, curated, feed, reference-only, block-coverage, adjacent-only, not-held, unknown), confidence, family or actor, source lanes, same-/24 or same-domain neighbors, and first/last seen. It tags the incident DUSA:<verdict>. In tag-and-raise mode it raises severity to High only when an indicator is DugganUSA observed or curated at or above the confidence floor; it never lowers severity and never closes an incident. A failed lookup is written as unknown, never as clean. Sends only indicator values; accounts, hosts and mailboxes are never read. Requires a DugganUSA Pro key (correlate).",
+    "description": "Microsoft Sentinel playbook. On a new incident it looks up each IP, URL, file hash and DNS-domain entity in the DugganUSA indicator graph and writes one comment: verdict (observed, curated, feed, reference-only, block-coverage, adjacent-only, not-held, unknown), confidence, family or actor, source lanes, same-/24 or same-domain neighbors, and first/last seen. It tags the incident DUSA:<verdict>. In tag-and-raise mode it raises severity to High only when an indicator is DugganUSA observed or curated at or above the confidence floor; it never lowers severity and never closes an incident. A failed lookup is written as unknown, never as clean. Sends only indicator values: public IPs, file hashes, and domain names (the host of a URL, never its path or query). Private and internal addresses and names, and any domain listed in SkipDomains, are never sent. Accounts, hosts and mailboxes are never read. The key lives in your Key Vault and is read with the playbook's managed identity; it is never in the workflow definition or run history. Requires a DugganUSA Pro key (correlate).",
     "author": "DugganUSA LLC",
     "support": {
       "tier": "Partner",
@@ -15,10 +15,24 @@
       "type": "string",
       "defaultValue": "DUSA-Enrich-Incident"
     },
+    "KeyVaultName": {
+      "type": "string",
+      "metadata": {
+        "description": "An existing Key Vault in THIS resource group that uses Azure RBAC (not access policies). The playbook reads its DugganUSA key from here with its managed identity."
+      }
+    },
+    "SecretName": {
+      "type": "string",
+      "defaultValue": "dugganusa-api-key",
+      "metadata": {
+        "description": "Name of the secret holding the DugganUSA Pro key."
+      }
+    },
     "DugganUSAKey": {
       "type": "securestring",
+      "defaultValue": "",
       "metadata": {
-        "description": "DugganUSA Pro key (Bearer). correlate returns 403 to a Free key, and the comment would read unknown for every indicator."
+        "description": "Optional. If given, the deployment writes it to the vault as SecretName. Leave empty if the secret already exists. Pro key: correlate returns 403 to a Free key, and every row would read unknown."
       }
     },
     "Mode": {
@@ -46,6 +60,13 @@
       "maxValue": 25,
       "metadata": {
         "description": "Lookups per incident (each is one DugganUSA query)."
+      }
+    },
+    "SkipDomains": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Your own domains, never sent for lookup. Exact names or suffixes with a leading dot, lowercase, e.g. [\".contoso.com\", \"contoso.com\"]. A name matches when it equals an entry or its last two labels, with a leading dot, do. .local, .internal, .lan, .corp, .home.arpa, .localdomain and reverse-DNS names are always skipped."
       }
     },
     "GrantResponderRole": {
@@ -101,9 +122,13 @@
               "type": "String",
               "defaultValue": "https://analytics.dugganusa.com"
             },
-            "DusaKey": {
-              "type": "SecureString",
-              "defaultValue": "[parameters('DugganUSAKey')]"
+            "VaultBase": {
+              "type": "String",
+              "defaultValue": "[concat('https://', parameters('KeyVaultName'), environment().suffixes.keyvaultDns, '/')]"
+            },
+            "SecretName": {
+              "type": "String",
+              "defaultValue": "[parameters('SecretName')]"
             },
             "Mode": {
               "type": "String",
@@ -116,6 +141,10 @@
             "MaxIndicators": {
               "type": "Int",
               "defaultValue": "[parameters('MaxIndicators')]"
+            },
+            "SkipDomains": {
+              "type": "Array",
+              "defaultValue": "[parameters('SkipDomains')]"
             }
           },
           "triggers": {
@@ -172,10 +201,13 @@
                   "Succeeded"
                 ]
               },
-              "description": "Indicator-shaped entities only: IP, URL, file hash, DNS domain. Accounts, hosts and mailboxes are never read or sent.",
+              "description": "Indicator-shaped entities only: IP, URL host, file hash, DNS domain. Accounts, hosts and mailboxes are never read; URL paths and query strings never leave the tenant.",
               "inputs": {
                 "from": "@coalesce(triggerBody()?['object']?['properties']?['relatedEntities'], json('[]'))",
-                "select": "@if(equals(item()?['kind'], 'Ip'), coalesce(item()?['properties']?['address'], ''), if(equals(item()?['kind'], 'Url'), coalesce(item()?['properties']?['url'], ''), if(equals(item()?['kind'], 'FileHash'), coalesce(item()?['properties']?['hashValue'], ''), if(equals(item()?['kind'], 'DnsResolution'), coalesce(item()?['properties']?['domainName'], ''), ''))))"
+                "select": {
+                  "k": "@if(equals(item()?['kind'], 'Ip'), 'ip', if(equals(item()?['kind'], 'FileHash'), 'hash', if(or(equals(item()?['kind'], 'Url'), equals(item()?['kind'], 'DnsResolution')), 'domain', '')))",
+                  "v": "@if(equals(item()?['kind'], 'Ip'), toLower(coalesce(item()?['properties']?['address'], '')), if(equals(item()?['kind'], 'FileHash'), toLower(coalesce(item()?['properties']?['hashValue'], '')), if(equals(item()?['kind'], 'Url'), toLower(first(split(last(split(first(split(first(split(first(split(last(split(coalesce(item()?['properties']?['url'], ''), '://')), '/')), '?')), '#')), '@')), ':'))), if(equals(item()?['kind'], 'DnsResolution'), toLower(coalesce(item()?['properties']?['domainName'], '')), ''))))"
+                }
               }
             },
             "Filter_values": {
@@ -186,18 +218,30 @@
                 ]
               },
               "inputs": {
-                "from": "@union(body('Select_values'), json('[]'))",
-                "where": "@and(not(empty(item())), not(startsWith(item(), '10.')), not(startsWith(item(), '192.168.')), not(startsWith(item(), '127.')), not(startsWith(item(), '169.254.')), not(equals(item(), '::1')), not(startsWith(toLower(item()), 'fe80:')))"
+                "from": "@body('Select_values')",
+                "where": "@and(not(empty(item()?['v'])), not(empty(item()?['k'])), or(not(equals(item()?['k'], 'ip')), and(not(startsWith(item()?['v'], '10.')), not(startsWith(item()?['v'], '127.')), not(startsWith(item()?['v'], '0.')), not(startsWith(item()?['v'], '169.254.')), not(startsWith(item()?['v'], '192.168.')), not(contains(createArray('172.16.', '172.17.', '172.18.', '172.19.', '172.20.', '172.21.', '172.22.', '172.23.', '172.24.', '172.25.', '172.26.', '172.27.', '172.28.', '172.29.', '172.30.', '172.31.'), take(item()?['v'], 7))), not(contains(createArray('100.64.', '100.65.', '100.66.', '100.67.', '100.68.', '100.69.', '100.70.', '100.71.', '100.72.', '100.73.', '100.74.', '100.75.', '100.76.', '100.77.', '100.78.', '100.79.', '100.80.', '100.81.', '100.82.', '100.83.', '100.84.', '100.85.', '100.86.', '100.87.', '100.88.', '100.89.', '100.90.', '100.91.', '100.92.', '100.93.', '100.94.', '100.95.', '100.96.', '100.97.', '100.98.', '100.99.'), take(item()?['v'], 7))), not(contains(createArray('100.100.', '100.101.', '100.102.', '100.103.', '100.104.', '100.105.', '100.106.', '100.107.', '100.108.', '100.109.', '100.110.', '100.111.', '100.112.', '100.113.', '100.114.', '100.115.', '100.116.', '100.117.', '100.118.', '100.119.', '100.120.', '100.121.', '100.122.', '100.123.', '100.124.', '100.125.', '100.126.', '100.127.'), take(item()?['v'], 8))), not(equals(item()?['v'], '::1')), not(startsWith(item()?['v'], 'fe80:')), not(startsWith(item()?['v'], 'fc')), not(startsWith(item()?['v'], 'fd')))), or(not(equals(item()?['k'], 'domain')), and(contains(item()?['v'], '.'), not(endsWith(item()?['v'], '.local')), not(endsWith(item()?['v'], '.internal')), not(endsWith(item()?['v'], '.lan')), not(endsWith(item()?['v'], '.corp')), not(endsWith(item()?['v'], '.home.arpa')), not(endsWith(item()?['v'], '.localdomain')), not(endsWith(item()?['v'], '.in-addr.arpa')), not(endsWith(item()?['v'], '.ip6.arpa')), equals(length(intersection(createArray(concat('.', join(skip(split(item()?['v'], '.'), max(sub(length(split(item()?['v'], '.')), 2), 0)), '.')), item()?['v']), parameters('SkipDomains'))), 0))))"
               }
             },
-            "Compose_values": {
-              "type": "Compose",
+            "Select_kept": {
+              "type": "Select",
               "runAfter": {
                 "Filter_values": [
                   "Succeeded"
                 ]
               },
-              "inputs": "@take(body('Filter_values'), parameters('MaxIndicators'))"
+              "inputs": {
+                "from": "@body('Filter_values')",
+                "select": "@item()?['v']"
+              }
+            },
+            "Compose_values": {
+              "type": "Compose",
+              "runAfter": {
+                "Select_kept": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": "@take(union(body('Select_kept'), json('[]')), parameters('MaxIndicators'))"
             },
             "Condition_any": {
               "type": "If",
@@ -220,9 +264,36 @@
                 "actions": {}
               },
               "actions": {
+                "Get_DugganUSA_key": {
+                  "type": "Http",
+                  "description": "Reads the DugganUSA key from your Key Vault with the playbook's managed identity. Inputs and outputs are secure: the key never appears in the definition or in run history. If this fails, every lookup reads unknown (HTTP 401).",
+                  "runtimeConfiguration": {
+                    "secureData": {
+                      "properties": [
+                        "inputs",
+                        "outputs"
+                      ]
+                    }
+                  },
+                  "inputs": {
+                    "method": "GET",
+                    "uri": "@{parameters('VaultBase')}secrets/@{parameters('SecretName')}?api-version=7.4",
+                    "authentication": {
+                      "type": "ManagedServiceIdentity",
+                      "audience": "https://vault.azure.net"
+                    }
+                  }
+                },
                 "For_each_value": {
                   "type": "Foreach",
                   "foreach": "@outputs('Compose_values')",
+                  "runAfter": {
+                    "Get_DugganUSA_key": [
+                      "Succeeded",
+                      "Failed",
+                      "TimedOut"
+                    ]
+                  },
                   "runtimeConfiguration": {
                     "concurrency": {
                       "repetitions": 1
@@ -231,11 +302,18 @@
                   "actions": {
                     "DUSA_correlate": {
                       "type": "Http",
+                      "runtimeConfiguration": {
+                        "secureData": {
+                          "properties": [
+                            "inputs"
+                          ]
+                        }
+                      },
                       "inputs": {
                         "method": "GET",
                         "uri": "@{parameters('ApiBase')}/api/v1/search/correlate?q=@{encodeUriComponent(item())}",
                         "headers": {
-                          "Authorization": "@{concat('Bearer ', parameters('DusaKey'))}",
+                          "Authorization": "@{concat('Bearer ', body('Get_DugganUSA_key')?['value'])}",
                           "Accept": "application/json"
                         },
                         "retryPolicy": {
@@ -508,6 +586,30 @@
       ],
       "properties": {
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '3e150937-b8fe-4cfb-8069-0eaf05ecd056')]",
+        "principalId": "[reference(resourceId('Microsoft.Logic/workflows', parameters('PlaybookName')), '2019-05-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "condition": "[not(empty(parameters('DugganUSAKey')))]",
+      "type": "Microsoft.KeyVault/vaults/secrets",
+      "apiVersion": "2023-07-01",
+      "name": "[concat(parameters('KeyVaultName'), '/', parameters('SecretName'))]",
+      "properties": {
+        "value": "[parameters('DugganUSAKey')]",
+        "contentType": "DugganUSA API key (Bearer)"
+      }
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[concat('Microsoft.KeyVault/vaults/', parameters('KeyVaultName'))]",
+      "name": "[guid(resourceGroup().id, parameters('KeyVaultName'), parameters('PlaybookName'), 'kv-secrets-user')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Logic/workflows', parameters('PlaybookName'))]"
+      ],
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')]",
         "principalId": "[reference(resourceId('Microsoft.Logic/workflows', parameters('PlaybookName')), '2019-05-01', 'full').identity.principalId]",
         "principalType": "ServicePrincipal"
       }

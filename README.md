@@ -117,11 +117,16 @@ Not installed by the template: `dugganusa-tor-relay-match.kql` matches connectio
 
 Modes: `comment-only`, `tag-only` (default), `tag-and-raise`. The lookup needs a **Pro** key: `correlate` answers a Free key with 403, and every row would read `unknown`.
 
+The playbook reads your key from **your own Key Vault** with its managed identity, so the key is never in the workflow definition or its run history. Use a vault in the same resource group with **Azure RBAC** enabled. The template grants the playbook **Key Vault Secrets User** on it. Pass `DugganUSAKey` once to have the deployment write the secret, or leave it out if `SecretName` already exists.
+
 ```bash
 az deployment group create -g <rg-with-your-workspace> \
   --template-file "Solution/Playbooks/dugganusa-enrich-incident/azuredeploy.json" \
-  --parameters DugganUSAKey=@key.txt Mode=tag-only
+  --parameters KeyVaultName=<your-rbac-vault> Mode=tag-only
+# first time only, to store the key: add DugganUSAKey=@key.txt
 ```
+
+**What leaves your tenant:** public IP addresses, file hashes, and domain names (for a URL, only its host: never its path, query string or fragment). These are never sent: private and reserved addresses (RFC 1918, loopback, link-local, 100.64.0.0/10, IPv6 ULA and link-local), single-label names, internal suffixes (.local, .internal, .lan, .corp, .home.arpa, .localdomain, reverse DNS), and anything you list in `SkipDomains` (your own domains). Accounts, hosts and mailboxes are never read.
 
 Then attach it with an automation rule: **Automation > Create > Automation rule**, trigger **When incident is created**, action **Run playbook > DUSA-Enrich-Incident**. Sentinel needs the **Microsoft Sentinel Automation Contributor** role on the playbook's resource group (the portal offers to grant it). The template gives the playbook's managed identity **Microsoft Sentinel Responder** on the same resource group so it can comment and tag; set `GrantResponderRole=false` if you assign roles yourself. Logic Apps bills each run (Consumption plan); the automation rule does not run anything else.
 
@@ -131,8 +136,8 @@ Verified 2026-12-03 in DugganUSA's own workspace on a test incident with an obse
 
 `Solution/Analytic Rules/azuredeploy.json` installs two analytic rules and one hunting query into your workspace (one parameter: the workspace name):
 
-- **DugganUSA - working credential used from a DugganUSA IP indicator** (High, hourly). It fires when a sign-in from a listed address succeeds (ResultType 0), or when the password is accepted and MFA stops it (50074, 50076). Either way, the credential works.
-- **DugganUSA - daily digest of failed sign-ins from DugganUSA IP indicators** (Informational, once a day, one alert). Every other failure from listed addresses goes here, so a password spray is recorded without paging anyone. Sign-in interruptions are left out: keep me signed in (50140), password reset or registration (50125) and device authentication (50097, 50129).
+- **DugganUSA - working credential used from a DugganUSA IP indicator** (High, hourly). It fires on every sign-in outcome from a listed address except a rejected credential. That covers a success, a password accepted and then stopped by MFA, Conditional Access or an interruption, and any result code it does not recognize: when in doubt, it alerts (fail closed).
+- **DugganUSA - daily digest of failed sign-ins from DugganUSA IP indicators** (Informational, once a day, one alert, no row cap). It counts only the result codes that mean the credential was rejected: 50126 (bad username or password), 50053 (locked out), 50034 (no such user), 50056 (no password), 50057 (disabled), 50064 (credential validation failed) and 50128/50059 (no such tenant). The two rules use the same list, so every attempt from a listed address lands in exactly one of them.
 - **DugganUSA - retro-hunt** (hunting query, also at `Solution/Hunting Queries/dugganusa-retro-hunt.kql`). It checks which active DugganUSA IP and domain indicators already appear in the last 30 days of your sign-ins, Defender for Endpoint network events, email URLs and clicks, Windows DNS, CEF firewalls, Microsoft 365 activity and Azure activity. Tables you do not have are skipped. Run it once after connecting, then monthly.
 
 All three require the TAXII connector above; the sign-in rules also need Entra ID sign-in logs in the workspace. Deploying this replaces the older "sign-in attempt" rule from the Content hub solution draft, which alerted on every failure. Disable that one if you have it.
@@ -144,12 +149,12 @@ The playbook **`Solution/Playbooks/dugganusa-report-hit/azuredeploy.json`** clos
 ```bash
 az deployment group create \
   --resource-group YOUR_RG \
-  --template-file "Solution/Playbooks/dugganusa-report-hit/azuredeploy.json"
+  --template-file "Solution/Playbooks/dugganusa-report-hit/azuredeploy.json" \
+  --parameters KeyVaultName=<your-rbac-vault>
+# first time only, to store the key: add DugganUSAKey=@key.txt
 ```
 
-The CLI prompts for `DugganUSAFeedKey` (a `securestring`).
-
-The feed key is a `securestring` parameter; the Sentinel connection authenticates with the playbook's managed identity.
+As of 1.6.1 the key is read from your Key Vault (`KeyVaultName`, `SecretName`) with the playbook's managed identity, the same way as the enrich playbook. Earlier versions stored it in the workflow definition, where anyone with read access to the Logic App could see it. **If you deployed report-hit before 1.6.1, rotate that key and redeploy.**
 
 **Privacy:** the playbook maps **only** indicator entity values (IP `Address`, URL `Url`) into the report — never Account, Host, Mailbox, or any victim-side entity.
 
