@@ -7,6 +7,8 @@
 
 **Docs:** https://docs.dugganusa.com/siem/sentinel/
 
+**AI assistants** (Copilot, Security Copilot, Claude, ChatGPT): read [AGENTS.md](AGENTS.md) and the task cards in [docs/assistant/](docs/assistant/README.md) before helping with an install.
+
 **You do you. I do me. We share contexts.**
 
 Your Sentinel workspace keeps its data. The connector pulls the DugganUSA Feed over TAXII 2.1 and shares nothing back unless you deploy the optional `dugganusa-report-hit` playbook, which sends only the matched indicator value (see [Reporting hits](#reporting-hits-liveness-axis)).
