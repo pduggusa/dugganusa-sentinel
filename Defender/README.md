@@ -98,9 +98,11 @@ high-confidence set of them as custom indicators.
 - **What it skips:** CIDR ranges (Defender has none), private and reserved IPs, malformed domains, non-HTTP URLs.
 - **Never-indicator list:** the same protected list as the Exchange sync (Microsoft, Google, Apple, Amazon and other
   providers, CDNs, mail-security link rewriters, shared hosting and DugganUSA's own domains). A domain equal to or
-  under one of them is skipped, and so is a URL that amounts to the whole site (`https://github.com/`). A URL with
-  a path, such as a malware download on github.com or drive.google.com, is still used: Defender matches it as that
-  exact URL (full path in Edge for HTTPS, any browser for HTTP) and never widens it to the domain. One customer's host
+  under one of them is skipped, and so is a URL that amounts to the whole site (`https://github.com/`). On file-hosting
+  sites (GitHub, Google Drive and Storage, Dropbox, OneDrive, Bitbucket, GitLab, Box, Zoho Docs, IPFS gateways) a
+  URL with a path, such as one malware download, is still used: Defender matches it as that URL (full path in Edge
+  for HTTPS, any browser for HTTP). On every other protected host (sign-in, updates, link rewriters) a URL is
+  skipped whatever its path. One customer's host
   on a shared platform (`something.workers.dev`, `site.blogspot.com`) is still used: a Defender domain indicator
   acts on that host, not on the platform. Add your own domains with `DUGGANUSA_PROTECTED_DOMAINS=contoso.com,contoso.net`;
   those are skipped with every subdomain. Include your own Microsoft 365 hosts too (`contoso.sharepoint.com`,

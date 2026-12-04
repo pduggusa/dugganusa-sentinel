@@ -266,3 +266,15 @@ test('a lane with a problem notice, a wrong header or nothing usable is failed, 
   assert.match(lib.laneProblem('ips', lib.parseCsvMeta('ip,confidence\n10.0.0.1,95\n')), /no usable rows/);
   assert.match(lib.laneProblem('ips', lib.parseCsvMeta('ip,confidence\n')), /empty/);
 });
+
+test('URLs on protected hosts: file-hosting paths are used; sign-in, update and rewriter URLs and bare sites never', () => {
+  const S = lib.makeSafetySet(), C = lib.makeCustomerSet(['contoso.com']);
+  const p = (u) => lib.isProtectedCandidate(lib.classify('urls', { url: u }), S, C);
+  for (const u of ['https://raw.githubusercontent.com/a/b/main/x.ps1', 'https://github.com/a/b/raw/main/x.exe',
+    'https://drive.google.com/uc?export=download&id=1', 'https://www.dropbox.com/s/abc/x.zip?dl=1',
+    'https://ipfs.io/ipfs/QmX', 'https://abc.workers.dev/login']) assert.equal(p(u), false, u);
+  for (const u of ['https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=x',
+    'https://ddec1-0-en-ctp.trendmicro.com/wis/clicktime/v1/query?url=x', 'https://dl.google.com/chrome/install.exe',
+    'https://github.com/', 'https://github.com//', 'https://github.com/./', 'https://drive.google.com/?',
+    'https://mail.contoso.com/a.php', 'https://www.microsoft.com/en-us/download/x']) assert.equal(p(u), true, u);
+});

@@ -231,7 +231,29 @@ function isSafetyListed(host, set, customer) {
  * on github.com or drive.google.com is a safe indicator; a bare https://github.com/ is the domain and is not.
  */
 function isDomainWideUrl(u) {
-  try { const x = new URL(u); return (x.pathname === '' || x.pathname === '/') && !x.search; } catch { return true; }
+  try {
+    const x = new URL(u);
+    const path = x.pathname.replace(/\/{2,}/g, '/').replace(/[\/.~-]+$/, '');   // '//', '/./', '/~' collapse to nothing
+    return (path === '' || path === '/') && (!x.search || x.search === '?');
+  } catch { return true; }
+}
+
+/**
+ * File and content hosting where one URL is one uploader's object. A full-path URL on these is used; on every
+ * other protected host (sign-in, updates, mail-security link rewriters, Microsoft and Google services) a URL is
+ * skipped whatever its path, because a prefix-matched block there would cut off everyone.
+ */
+const CONTENT_HOSTS = new Set([
+  'github.com', 'gist.github.com', 'raw.githubusercontent.com', 'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com', 'gist.githubusercontent.com', 'codeload.github.com',
+  'drive.google.com', 'docs.google.com', 'sites.google.com', 'drive.usercontent.google.com',
+  'storage.googleapis.com', 'firebasestorage.googleapis.com', 'googleusercontent.com',
+  'bitbucket.org', 'gitlab.com', 'dropbox.com', 'dropboxusercontent.com', 'onedrive.live.com', '1drv.ms',
+  'docs.zoho.com', 'app.box.com', 'ipfs.io', 'dweb.link', 'cloudflare-ipfs.com',
+]);
+function isContentHost(host) {
+  const labels = String(host || '').toLowerCase().split('.').filter(Boolean);
+  return labels.some((_, i) => CONTENT_HOSTS.has(labels.slice(i).join('.')));
 }
 
 /** True when host equals or is under one of the customer's own protected domains. */
@@ -248,7 +270,8 @@ function isProtectedCandidate(c, set, customer) {
   if (c.indicatorType === 'Url') {
     let host; try { host = new URL(c.indicatorValue).hostname; } catch { return true; }
     if (isCustomerHost(host, customer)) return true;                  // the customer's own sites: never, any path
-    return isDomainWideUrl(c.indicatorValue) && isSafetyListed(host, set, customer);
+    if (!isSafetyListed(host, set, customer)) return false;           // not a protected host: use it
+    return isDomainWideUrl(c.indicatorValue) || !isContentHost(host);
   }
   return false;
 }
@@ -377,5 +400,5 @@ function chunk(arr, n) { const out = []; for (let i = 0; i < arr.length; i += n)
 
 module.exports = {
   TITLE_PREFIX, MDE_TENANT_LIMIT, TTL_DAYS, CURATED_TTL_DAYS,
-  parseCsv, parseCsvMeta, laneProblem, SAFETY_DOMAINS, PLATFORM_SUFFIXES, PLATFORM_OWN_LABELS, makeSafetySet, makeCustomerSet, isSafetyListed, isProtectedCandidate, classify, sourceTier, buildDesired, toIndicator, isOwned, planReconcile, importBody, chunk, isPublicIPv4,
+  parseCsv, parseCsvMeta, laneProblem, SAFETY_DOMAINS, PLATFORM_SUFFIXES, PLATFORM_OWN_LABELS, makeSafetySet, makeCustomerSet, isSafetyListed, isProtectedCandidate, CONTENT_HOSTS, classify, sourceTier, buildDesired, toIndicator, isOwned, planReconcile, importBody, chunk, isPublicIPv4,
 };
