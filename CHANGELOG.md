@@ -2,6 +2,11 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [Unreleased]
+
+### Added
+- `Tools/Test-DugganUSAReadiness.ps1`: a read-only "am I ready?" check for PowerShell 7 and Windows PowerShell 5.1. It checks sign-in and subscription, the workspace and its region, that Sentinel is on, your roles on the resource group (including group and inherited roles), an existing DugganUSA TAXII connection, DugganUSA rows in `ThreatIntelIndicators` in the last 7 days, the optional Key Vault secret (metadata only), and the feed plus your key (masked prompt, one query). It changes nothing and always exits 0. Docs: https://docs.dugganusa.com/siem/am-i-ready/
+
 ## [1.6.3] - 2026-12-03
 
 ### Documentation

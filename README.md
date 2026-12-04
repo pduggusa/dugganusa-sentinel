@@ -13,6 +13,8 @@ Your Sentinel workspace keeps its data. The connector pulls the DugganUSA Feed o
 
 **Ingest the DugganUSA Feed into Microsoft Sentinel via TAXII 2.1. One-click deploy.** Corpus size: [live counts](https://analytics.dugganusa.com/api/v1/search/stats).
 
+**Not sure you're ready?** Run the 2-minute read-only check, [`Tools/Test-DugganUSAReadiness.ps1`](Tools/Test-DugganUSAReadiness.ps1): Sentinel on, your roles, an existing connection, indicators arriving, Key Vault, and your key. It changes nothing. Walkthrough: [docs.dugganusa.com/siem/am-i-ready](https://docs.dugganusa.com/siem/am-i-ready/).
+
 ## Deploy (one step, two inputs)
 
 [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FData%2520Connectors%2Fdugganusa-taxii-connector.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FData%2520Connectors%2FcreateUiDefinition.json)
