@@ -225,11 +225,32 @@ function isSafetyListed(host, set, customer) {
   return false;
 }
 
-/** The host a candidate would act on, or null for IPs (never on the safety list by name) and hashes. */
-function candidateHost(c) {
-  if (c.indicatorType === 'DomainName') return c.indicatorValue;
-  if (c.indicatorType === 'Url') { try { return new URL(c.indicatorValue).hostname; } catch { return null; } }
-  return null;
+/**
+ * A URL with a real path or query is matched as that exact URL (Microsoft Learn, indicator-ip-domain: full-path
+ * HTTPS indicators are enforced in Edge, HTTP in any browser; they never widen to the domain). So a malware link
+ * on github.com or drive.google.com is a safe indicator; a bare https://github.com/ is the domain and is not.
+ */
+function isDomainWideUrl(u) {
+  try { const x = new URL(u); return (x.pathname === '' || x.pathname === '/') && !x.search; } catch { return true; }
+}
+
+/** True when host equals or is under one of the customer's own protected domains. */
+function isCustomerHost(host, customer) {
+  if (!customer || !customer.size) return false;
+  const labels = String(host || '').toLowerCase().replace(/\.$/, '').split('.').filter(Boolean);
+  return labels.some((_, i) => customer.has(labels.slice(i).join('.')));
+}
+
+/** True when this candidate must not become an indicator. */
+function isProtectedCandidate(c, set, customer) {
+  if (BENIGN_HASHES.has(c.indicatorValue)) return true;
+  if (c.indicatorType === 'DomainName') return isSafetyListed(c.indicatorValue, set, customer);
+  if (c.indicatorType === 'Url') {
+    let host; try { host = new URL(c.indicatorValue).hostname; } catch { return true; }
+    if (isCustomerHost(host, customer)) return true;                  // the customer's own sites: never, any path
+    return isDomainWideUrl(c.indicatorValue) && isSafetyListed(host, set, customer);
+  }
+  return false;
 }
 
 const CURATED_SOURCE = /^(research-import|manual-batch)/i;
@@ -265,8 +286,7 @@ function buildDesired(lanes, opts) {
     for (const row of rows || []) {
       const c = classify(lane, row);
       if (!c) continue;
-      const host = candidateHost(c);
-      if ((host && isSafetyListed(host, safetySet, customerSet)) || BENIGN_HASHES.has(c.indicatorValue)) {
+      if (isProtectedCandidate(c, safetySet, customerSet)) {
         stats.safetyListed++;
         if (stats.safetySamples.length < 10) stats.safetySamples.push(c.indicatorValue);
         continue;
@@ -357,5 +377,5 @@ function chunk(arr, n) { const out = []; for (let i = 0; i < arr.length; i += n)
 
 module.exports = {
   TITLE_PREFIX, MDE_TENANT_LIMIT, TTL_DAYS, CURATED_TTL_DAYS,
-  parseCsv, parseCsvMeta, laneProblem, SAFETY_DOMAINS, PLATFORM_SUFFIXES, PLATFORM_OWN_LABELS, makeSafetySet, makeCustomerSet, isSafetyListed, classify, sourceTier, buildDesired, toIndicator, isOwned, planReconcile, importBody, chunk, isPublicIPv4,
+  parseCsv, parseCsvMeta, laneProblem, SAFETY_DOMAINS, PLATFORM_SUFFIXES, PLATFORM_OWN_LABELS, makeSafetySet, makeCustomerSet, isSafetyListed, isProtectedCandidate, classify, sourceTier, buildDesired, toIndicator, isOwned, planReconcile, importBody, chunk, isPublicIPv4,
 };

@@ -248,13 +248,15 @@ test('buildDesired skips safety-listed domains, URL hosts, customer domains and 
   const lanesIn = {
     domains: lib.parseCsv('domain,confidence,threat_type,source,first_seen\nlogin.microsoftonline.com,95,phish,feed-x,2026-12-01\n'
       + 'phish-1.workers.dev,95,phish,feed-x,2026-12-01\nmail.contoso.com,95,phish,feed-x,2026-12-01\n'),
-    urls: lib.parseCsv('url,confidence,threat_type,source,first_seen\nhttps://www.dropbox.com/s/x,95,phish,feed-x,2026-12-01\n'),
+    urls: lib.parseCsv('url,confidence,threat_type,source,first_seen\nhttps://www.dropbox.com/,95,phish,feed-x,2026-12-01\n'
+      + 'https://github.com/bad-user/x/raw/main/stealer.exe,95,malware,feed-x,2026-12-01\nhttps://mail.contoso.com/a.php,95,phish,feed-x,2026-12-01\n'
+      + 'https://ipfs.io/ipfs/QmPhish,95,phish,feed-x,2026-12-01\n'),
     hashes: lib.parseCsv(`hash,type,malware_family,confidence,first_seen,source\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855,sha256,x,95,2026-12-01,feed-x\n`),
   };
   const stats = {};
   const d = lib.buildDesired(lanesIn, { now: NOW, customerSet: lib.makeCustomerSet(['contoso.com']), stats });
-  assert.deepEqual(d.map((i) => i.indicatorValue), ['phish-1.workers.dev']);
-  assert.equal(stats.safetyListed, 4);
+  assert.deepEqual(d.map((i) => i.indicatorValue).sort(), ['https://github.com/bad-user/x/raw/main/stealer.exe', 'https://ipfs.io/ipfs/QmPhish', 'phish-1.workers.dev']);
+  assert.equal(stats.safetyListed, 5);   // microsoftonline, contoso domain, bare dropbox URL, contoso URL, empty-file hash
 });
 
 test('a lane with a problem notice, a wrong header or nothing usable is failed, and removals stay off', async () => {
