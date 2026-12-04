@@ -1,0 +1,52 @@
+{
+  "@odata.type": "#microsoft.graph.security.detectionRule",
+  "id": "dugganusa-email-urls-and-clicks",
+  "displayName": "DugganUSA - mail carried a DugganUSA indicator",
+  "description": "An email carried a URL or domain in the DugganUSA feed, or came from a DugganUSA sender domain or IP. Click-through outcome from Safe Links is included. Needs Defender for Office 365 and a Sentinel workspace onboarded to the Defender portal that receives the DugganUSA TAXII feed.",
+  "status": "enabled",
+  "queryCondition": {
+    "queryText": "let dugganusa_identity = \"identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d\";\nlet confidence_floor = 80;\nlet lookback = 4h;\nlet DugganUSA =\n    ThreatIntelIndicators\n    | where TimeGenerated > ago(14d)\n    | where SourceSystem has \"DugganUSA\" or tostring(Data.created_by_ref) == dugganusa_identity\n    | summarize arg_max(TimeGenerated, *) by Id\n    | where IsActive == true and IsDeleted == false\n    | where isempty(ValidUntil) or ValidUntil > now()\n    | where Confidence >= confidence_floor\n    | where ObservableKey in (\"domain-name:value\", \"url:value\", \"ipv4-addr:value\")\n    | extend Key = case(\n        ObservableKey == \"url:value\", strcat(\"url|\", trim_end(@\"/\", tolower(tostring(ObservableValue)))),\n        ObservableKey == \"ipv4-addr:value\", strcat(\"ip|\", tostring(ObservableValue)),\n        strcat(\"dom|\", tolower(trim_end(@\"\\.\", tostring(ObservableValue)))))\n    | where not(Key matches regex @\"^dom\\|\\d{1,3}(\\.\\d{1,3}){3}$\")\n    | project Key, Confidence, IndicatorType = ObservableKey, IndicatorName = tostring(Data.name),\n        IndicatorDescription = tostring(Data.description), IndicatorStixId = tostring(Data.id)\n    | summarize arg_max(Confidence, *) by Key;\nlet UrlHits =\n    EmailUrlInfo\n    | where Timestamp > ago(lookback)\n    | extend Candidates = pack_array(strcat(\"dom|\", tolower(UrlDomain)), strcat(\"url|\", trim_end(@\"/\", tolower(Url))))\n    | mv-expand Key = Candidates to typeof(string)\n    | join kind=inner DugganUSA on Key\n    | project NetworkMessageId, MatchedOn = strcat(\"URL in body: \", Url), Url, Key, Confidence, IndicatorType,\n        IndicatorName, IndicatorDescription, IndicatorStixId;\nlet SenderHits =\n    EmailEvents\n    | where Timestamp > ago(lookback)\n    | extend Candidates = pack_array(strcat(\"dom|\", tolower(SenderFromDomain)), strcat(\"dom|\", tolower(SenderMailFromDomain)),\n        strcat(\"ip|\", SenderIPv4))\n    | mv-expand Key = Candidates to typeof(string)\n    | join kind=inner DugganUSA on Key\n    | project NetworkMessageId, MatchedOn = strcat(\"Sender: \", substring(Key, indexof(Key, \"|\") + 1)), Url = \"\", Key,\n        Confidence, IndicatorType, IndicatorName, IndicatorDescription, IndicatorStixId;\nlet Hits = union UrlHits, SenderHits\n    | summarize arg_max(Confidence, *) by NetworkMessageId;\nHits\n| join kind=inner (\n    EmailEvents\n    | where Timestamp > ago(lookback)\n    | project Timestamp, ReportId, NetworkMessageId, RecipientEmailAddress, SenderFromAddress, SenderFromDomain,\n        SenderIPv4, Subject, DeliveryAction, DeliveryLocation, ThreatTypes, EmailDirection\n  ) on NetworkMessageId\n| join kind=leftouter (\n    UrlClickEvents\n    | where Timestamp > ago(lookback)\n    | summarize Clicks = count(), ClickedThrough = countif(IsClickedThrough == true),\n        ClickActions = make_set(ActionType, 5), LastClick = max(Timestamp)\n        by NetworkMessageId, ClickedBy = tolower(AccountUpn)\n  ) on NetworkMessageId, $left.RecipientEmailAddress == $right.ClickedBy\n| project Timestamp, ReportId, NetworkMessageId, RecipientEmailAddress, SenderFromAddress, SenderIPv4, Subject,\n    DeliveryAction, DeliveryLocation, MatchedOn, Url, Confidence, IndicatorType, IndicatorName, IndicatorDescription,\n    IndicatorStixId, Clicks = coalesce(Clicks, 0), ClickedThrough = coalesce(ClickedThrough, 0), ClickActions, LastClick\n| order by ClickedThrough desc, Confidence desc, Timestamp desc"
+  },
+  "schedule": {
+    "frequency": "PT1H"
+  },
+  "detectionAction": {
+    "alertTemplate": {
+      "title": "DugganUSA: email matched a known-bad indicator",
+      "description": "A message matched an indicator in the DugganUSA threat-intelligence feed (URL in the body, or the sender domain or IP). ClickedThrough > 0 means a recipient went past the Safe Links warning.",
+      "severity": "medium",
+      "recommendedActions": "Open the indicator in Threat intelligence > Intel explorer (search the value) to read its description and source report. Confirm the connection or message on the device or mailbox, then contain if it is not explained. The DugganUSA confidence is a dial, not a verdict: raise confidence_floor in the rule query if this indicator type is noisy for you. For mail: check DeliveryLocation; purge the message from other mailboxes if it was delivered.",
+      "customDetails": {
+        "Confidence": "Confidence",
+        "MatchedOn": "MatchedOn",
+        "IndicatorStixId": "IndicatorStixId",
+        "ClickedThrough": "ClickedThrough"
+      },
+      "entityMappings": {
+        "mailMessages": [
+          {
+            "networkMessageIdColumn": "NetworkMessageId",
+            "recipientColumn": "RecipientEmailAddress",
+            "senderColumn": "SenderFromAddress",
+            "subjectColumn": "Subject"
+          }
+        ],
+        "urls": [
+          {
+            "addressColumn": "Url"
+          }
+        ]
+      },
+      "tactics": [
+        {
+          "tactic": "InitialAccess",
+          "techniques": [
+            {
+              "technique": "T1566"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

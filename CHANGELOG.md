@@ -6,6 +6,8 @@ All notable changes to the DugganUSA Microsoft Sentinel Connector are documented
 
 ### Added
 - `Tools/Test-DugganUSAReadiness.ps1`: a read-only "am I ready?" check for PowerShell 7 and Windows PowerShell 5.1. It checks sign-in and subscription, the workspace and its region, that Sentinel is on, your roles on the resource group (including group and inherited roles), an existing DugganUSA TAXII connection, DugganUSA rows in `ThreatIntelIndicators` in the last 7 days, the optional Key Vault secret (metadata only), and the feed plus your key (masked prompt, one query). It changes nothing and always exits 0. Docs: https://docs.dugganusa.com/siem/am-i-ready/
+- `Defender/`: the DugganUSA pack for Microsoft Defender XDR, now public. `mde-indicator-sync` (Defender for Endpoint and Defender for Business custom indicators: dry run by default, alert only unless you choose block, changes only indicators it created), `exchange-tabl-sync` (Exchange Online Tenant Allow/Block List), advanced hunting queries with and without Sentinel, two custom detection rules, and an opt-in `hit-reporter` that sends back only which DugganUSA indicators fired. Verified 2026-12-04 against the real Defender for Endpoint API in our own tenant: 4,996 indicators loaded and read back, and a test indicator raised a CustomerTI alert on an onboarded device. Docs: https://docs.dugganusa.com/siem/defender-xdr/
+- `docs/reference-architecture.png`: how Sentinel, Defender for Endpoint and Exchange Online each take the feed inside your tenant.
 
 ## [1.6.3] - 2026-12-03
 

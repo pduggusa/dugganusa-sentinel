@@ -1,0 +1,22 @@
+// DugganUSA (standalone Defender) - alerts raised by DugganUSA custom indicators, with the entities involved.
+// Needs: Defender for Endpoint (advanced hunting needs P2) and mde-indicator-sync run with its default action
+// (Audit + generateAlert). Per Microsoft Learn "Indicators overview" (known issues, updated 2026-08-25):
+//   - Audit indicators alert with the title and severity you set, so these alerts carry "DugganUSA:" titles.
+//   - Block and Warn indicators raise GENERIC informational alerts without the custom title, so this query
+//     cannot attribute them by title. Use 11-dugganusa-custom-indicator-network-events.kql for blocks.
+// The DetectionSource value for custom-indicator alerts is not documented on Learn; the title filter below does
+// not depend on it. To see the value in your tenant: AlertInfo | where Title startswith "DugganUSA:" | distinct DetectionSource
+let lookback = 30d;
+AlertInfo
+| where Timestamp > ago(lookback)
+| where Title startswith "DugganUSA:"
+| join kind=leftouter (
+    AlertEvidence
+    | where Timestamp > ago(lookback)
+    | summarize Devices = make_set(DeviceName, 20), Users = make_set(AccountUpn, 20),
+        RemoteIPs = make_set(RemoteIP, 20), RemoteUrls = make_set(RemoteUrl, 20), Files = make_set(SHA1, 20)
+        by AlertId
+  ) on AlertId
+| project Timestamp, AlertId, Title, Severity, Category, DetectionSource, ServiceSource, Devices, Users, RemoteIPs,
+    RemoteUrls, Files
+| order by Timestamp desc

@@ -1,0 +1,37 @@
+// DugganUSA - devices that resolved a DugganUSA domain indicator (Defender for Endpoint DNS telemetry)
+// Needs: Defender for Endpoint P2 + Sentinel onboarded to the Defender portal with the DugganUSA TAXII feed.
+// UNVERIFIED FIELD: Microsoft Learn does not document the DeviceEvents ActionType "DnsQueryResponse" or its
+// AdditionalFields keys (checked 2026-12-02; Learn defers to the in-portal schema reference). This query reads
+// AdditionalFields.DnsQueryString, the key widely used in community queries. Check it in your tenant first:
+//     DeviceEvents | where Timestamp > ago(1h) | where ActionType == "DnsQueryResponse" | take 5
+// If DNS events are absent, use 02-dugganusa-domain-url-network.kql, which matches the host the device connected to.
+let dugganusa_identity = "identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d";
+let confidence_floor = 80;
+let lookback = 1d;
+let DugganUSA_Domains =
+    ThreatIntelIndicators
+    | where TimeGenerated > ago(14d)
+    | where SourceSystem has "DugganUSA" or tostring(Data.created_by_ref) == dugganusa_identity
+    | summarize arg_max(TimeGenerated, *) by Id
+    | where IsActive == true and IsDeleted == false
+    | where isempty(ValidUntil) or ValidUntil > now()
+    | where Confidence >= confidence_floor
+    | where ObservableKey == "domain-name:value"
+    | extend QueryName = tolower(trim_end(@"\.", tostring(ObservableValue)))
+    | where not(QueryName matches regex @"^\d{1,3}(\.\d{1,3}){3}$")
+    | project QueryName, Confidence, IndicatorName = tostring(Data.name),
+        IndicatorDescription = tostring(Data.description), IndicatorStixId = tostring(Data.id), IndicatorTags = Tags
+    | summarize arg_max(Confidence, *) by QueryName;
+DugganUSA_Domains
+| join kind=inner (
+    DeviceEvents
+    | where Timestamp > ago(lookback)
+    | where ActionType == "DnsQueryResponse"
+    | extend QueryName = tolower(trim_end(@"\.", tostring(parse_json(AdditionalFields).DnsQueryString)))
+    | where isnotempty(QueryName)
+    | project Timestamp, DeviceId, DeviceName, ReportId, QueryName, AdditionalFields,
+        InitiatingProcessFileName, InitiatingProcessAccountUpn
+  ) on QueryName
+| project Timestamp, DeviceId, DeviceName, ReportId, QueryName, Confidence, IndicatorName, IndicatorDescription,
+    IndicatorStixId, IndicatorTags, InitiatingProcessFileName, InitiatingProcessAccountUpn, AdditionalFields
+| order by Confidence desc, Timestamp desc

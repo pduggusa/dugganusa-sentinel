@@ -1,0 +1,23 @@
+// DugganUSA (standalone Defender) - is the custom-indicator path producing anything?
+// Advanced hunting cannot read the custom indicator list itself (that lives behind the Indicators API and the
+// Settings > Endpoints > Indicators page); mde-indicator-sync prints a JSON summary of what it holds on every run.
+// This query shows the enforcement side per day: custom-indicator audits and blocks, and DugganUSA-titled alerts.
+// Zero for 14+ days is normal for a quiet estate; zero together with no sync summary means the sync stopped.
+let lookback = 30d;
+let Network =
+    DeviceEvents
+    | where Timestamp > ago(lookback)
+    | where ActionType in ("ExploitGuardNetworkProtectionAudited", "ExploitGuardNetworkProtectionBlocked")
+    | where tostring(parse_json(AdditionalFields).ResponseCategory) == "CustomBlockList"
+    | summarize Audited = countif(ActionType endswith "Audited"), Blocked = countif(ActionType endswith "Blocked"),
+        Devices = dcount(DeviceId) by Day = bin(Timestamp, 1d);
+let Alerts =
+    AlertInfo
+    | where Timestamp > ago(lookback)
+    | where Title startswith "DugganUSA:"
+    | summarize DugganUSAAlerts = dcount(AlertId) by Day = bin(Timestamp, 1d);
+Network
+| join kind=fullouter Alerts on Day
+| project Day = coalesce(Day, Day1), Audited = coalesce(Audited, 0), Blocked = coalesce(Blocked, 0),
+    Devices = coalesce(Devices, 0), DugganUSAAlerts = coalesce(DugganUSAAlerts, 0)
+| order by Day desc

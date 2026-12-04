@@ -1,0 +1,52 @@
+// DugganUSA - devices that reached a DugganUSA domain or URL indicator (DeviceNetworkEvents.RemoteUrl)
+// Needs: Defender for Endpoint P2 + Sentinel onboarded to the Defender portal with the DugganUSA TAXII feed.
+// A domain indicator matches the exact host and its subdomains (evil.example matches a.evil.example).
+// A URL indicator matches the exact URL (case-insensitive, trailing slash ignored). For HTTPS traffic outside
+// Microsoft Edge, RemoteUrl usually holds only the host, so URL indicators match mostly on HTTP.
+let dugganusa_identity = "identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d";
+let confidence_floor = 80;
+let lookback = 1d;
+let DugganUSA =
+    ThreatIntelIndicators
+    | where TimeGenerated > ago(14d)
+    | where SourceSystem has "DugganUSA" or tostring(Data.created_by_ref) == dugganusa_identity
+    | summarize arg_max(TimeGenerated, *) by Id
+    | where IsActive == true and IsDeleted == false
+    | where isempty(ValidUntil) or ValidUntil > now()
+    | where Confidence >= confidence_floor
+    | where ObservableKey in ("domain-name:value", "url:value")
+    | extend Key = iff(ObservableKey == "url:value",
+        strcat("url|", trim_end(@"/", tolower(tostring(ObservableValue)))),
+        strcat("dom|", tolower(trim_end(@"\.", tostring(ObservableValue)))))
+    // An IP literal served as domain-name is a known DugganUSA output defect (being fixed); skip it here,
+    // the IP query covers that address.
+    | where not(Key matches regex @"^dom\|\d{1,3}(\.\d{1,3}){3}$")
+    | project Key, Confidence, IndicatorType = ObservableKey,
+        IndicatorName = tostring(Data.name), IndicatorDescription = tostring(Data.description),
+        IndicatorStixId = tostring(Data.id), IndicatorTags = Tags
+    | summarize arg_max(Confidence, *) by Key;
+let Traffic =
+    DeviceNetworkEvents
+    | where Timestamp > ago(lookback)
+    | where isnotempty(RemoteUrl)
+    | extend Host = tolower(trim_end(@"\.", tostring(parse_url(iff(RemoteUrl has "://", RemoteUrl, strcat("http://", RemoteUrl))).Host)))
+    | where isnotempty(Host)
+    | extend Labels = split(Host, ".")
+    | extend Candidates = pack_array(
+        strcat("dom|", Host),
+        strcat("dom|", strcat_array(array_slice(Labels, -2, -1), ".")),
+        strcat("dom|", strcat_array(array_slice(Labels, -3, -1), ".")),
+        strcat("dom|", strcat_array(array_slice(Labels, -4, -1), ".")),
+        strcat("url|", trim_end(@"/", tolower(RemoteUrl))))
+    | mv-expand Key = Candidates to typeof(string)
+    | distinct Timestamp, DeviceId, DeviceName, ReportId, ActionType, RemoteIP, RemotePort, RemoteUrl, Host, Key,
+        InitiatingProcessFileName, InitiatingProcessCommandLine, InitiatingProcessAccountUpn;
+DugganUSA
+| join kind=inner Traffic on Key
+| extend MatchType = case(IndicatorType == "url:value", "exact URL",
+                          Key == strcat("dom|", Host), "exact host", "parent domain")
+| summarize arg_max(Confidence, *) by ReportId, DeviceId
+| project Timestamp, DeviceId, DeviceName, ReportId, ActionType, RemoteUrl, RemoteIP, RemotePort, MatchType,
+    MatchedIndicator = substring(Key, 4), IndicatorType, Confidence, IndicatorName, IndicatorDescription,
+    IndicatorStixId, IndicatorTags, InitiatingProcessFileName, InitiatingProcessCommandLine, InitiatingProcessAccountUpn
+| order by Confidence desc, Timestamp desc

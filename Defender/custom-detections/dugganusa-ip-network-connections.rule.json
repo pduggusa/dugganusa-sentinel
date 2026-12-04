@@ -1,0 +1,50 @@
+{
+  "@odata.type": "#microsoft.graph.security.detectionRule",
+  "id": "dugganusa-ip-network-connections",
+  "displayName": "DugganUSA - device connected to a DugganUSA IP indicator",
+  "description": "A device connected to, or accepted a connection from, an active DugganUSA IPv4/IPv6 indicator at or above the confidence floor (default 80). Needs Defender for Endpoint P2 and a Sentinel workspace onboarded to the Defender portal that receives the DugganUSA TAXII feed.",
+  "status": "enabled",
+  "queryCondition": {
+    "queryText": "let dugganusa_identity = \"identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d\";\nlet confidence_floor = 80;\nlet lookback = 4h;\nlet DugganUSA_IPs =\n    ThreatIntelIndicators\n    | where TimeGenerated > ago(14d)\n    | where SourceSystem has \"DugganUSA\" or tostring(Data.created_by_ref) == dugganusa_identity\n    | summarize arg_max(TimeGenerated, *) by Id\n    | where IsActive == true and IsDeleted == false\n    | where isempty(ValidUntil) or ValidUntil > now()\n    | where Confidence >= confidence_floor\n    | where ObservableKey in (\"ipv4-addr:value\", \"ipv6-addr:value\")\n    | project RemoteIP = tostring(ObservableValue), Confidence,\n        IndicatorName = tostring(Data.name), IndicatorDescription = tostring(Data.description),\n        IndicatorStixId = tostring(Data.id), IndicatorTags = Tags, IndicatorValidUntil = ValidUntil\n    | summarize arg_max(Confidence, *) by RemoteIP;\nDugganUSA_IPs\n| join kind=inner (\n    DeviceNetworkEvents\n    | where Timestamp > ago(lookback)\n    | where RemoteIPType == \"Public\"\n    | project Timestamp, DeviceId, DeviceName, ReportId, ActionType, RemoteIP, RemotePort, RemoteUrl, LocalIP,\n        Protocol, InitiatingProcessFileName, InitiatingProcessCommandLine, InitiatingProcessAccountUpn,\n        InitiatingProcessSHA1\n  ) on RemoteIP\n| project Timestamp, DeviceId, DeviceName, ReportId, ActionType, RemoteIP, RemotePort, RemoteUrl, LocalIP, Protocol,\n    InitiatingProcessFileName, InitiatingProcessCommandLine, InitiatingProcessAccountUpn, InitiatingProcessSHA1,\n    Confidence, IndicatorName, IndicatorDescription, IndicatorStixId, IndicatorTags, IndicatorValidUntil\n| order by Confidence desc, Timestamp desc"
+  },
+  "schedule": {
+    "frequency": "PT1H"
+  },
+  "detectionAction": {
+    "alertTemplate": {
+      "title": "DugganUSA: connection to a known-bad IP",
+      "description": "A device connected to an IP address listed in the DugganUSA threat-intelligence feed. The custom details carry the indicator name, confidence and STIX id.",
+      "severity": "medium",
+      "recommendedActions": "Open the indicator in Threat intelligence > Intel explorer (search the value) to read its description and source report. Confirm the connection or message on the device or mailbox, then contain if it is not explained. The DugganUSA confidence is a dial, not a verdict: raise confidence_floor in the rule query if this indicator type is noisy for you.",
+      "customDetails": {
+        "Confidence": "Confidence",
+        "IndicatorName": "IndicatorName",
+        "IndicatorStixId": "IndicatorStixId",
+        "RemotePort": "RemotePort"
+      },
+      "entityMappings": {
+        "hosts": [
+          {
+            "deviceIdColumn": "DeviceId",
+            "nameColumn": "DeviceName"
+          }
+        ],
+        "ips": [
+          {
+            "addressColumn": "RemoteIP"
+          }
+        ]
+      },
+      "tactics": [
+        {
+          "tactic": "CommandAndControl",
+          "techniques": [
+            {
+              "technique": "T1071"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

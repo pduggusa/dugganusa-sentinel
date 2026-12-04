@@ -1,0 +1,23 @@
+// DugganUSA (standalone Defender, no Sentinel) - network protection audits and blocks caused by DugganUSA
+// custom indicators pushed with mde-indicator-sync.
+// Needs: Defender for Endpoint P2 (advanced hunting), Network Protection in block mode (audit mode logs audits),
+//        "Custom network indicators" turned on, and the sync run at least once.
+// Source of the field names: Microsoft Learn "Use network protection" > Advanced hunting (ms.date 2026-08-12):
+// ActionType ExploitGuardNetworkProtectionAudited / ExploitGuardNetworkProtectionBlocked, AdditionalFields
+// IsAudit, ResponseCategory ("CustomBlockList" = custom indicators), DisplayName.
+// Microsoft Edge enforces indicators through SmartScreen (ActionType SmartScreenUrlWarning); Learn does not name
+// its AdditionalFields keys, so Edge events are listed separately and not filtered to custom indicators.
+// A blocked site can still show ConnectionSuccess in DeviceNetworkEvents: the block happens after the TLS handshake.
+let lookback = 7d;
+DeviceEvents
+| where Timestamp > ago(lookback)
+| where ActionType in ("ExploitGuardNetworkProtectionAudited", "ExploitGuardNetworkProtectionBlocked", "SmartScreenUrlWarning")
+| extend AF = parse_json(AdditionalFields)
+| extend ResponseCategory = tostring(AF.ResponseCategory), IsAudit = tostring(AF.IsAudit), Experience = tostring(AF.Experience)
+| where ActionType == "SmartScreenUrlWarning" or ResponseCategory == "CustomBlockList"
+| extend Enforcement = case(ActionType == "ExploitGuardNetworkProtectionBlocked", "blocked (network protection)",
+                            ActionType == "ExploitGuardNetworkProtectionAudited", "audited (network protection)",
+                            "Edge SmartScreen warning: check Experience/ResponseCategory before attributing to DugganUSA")
+| project Timestamp, DeviceId, DeviceName, ReportId, Enforcement, RemoteUrl, RemoteIP, ResponseCategory, Experience,
+    IsAudit, InitiatingProcessFileName, InitiatingProcessAccountUpn, AdditionalFields
+| order by Timestamp desc
