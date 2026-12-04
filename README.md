@@ -68,6 +68,12 @@ Feed depth also grew with **OSV malicious-package feeds (npm + PyPI)** and **dai
 
 > **Important:** the TAXII feed is now **API-key-enforced**. Anonymous requests return `401`; unregistered keys return `429`. The free tier is a **free registered key** — [register here](https://analytics.dugganusa.com/stix/register) before deploying.
 
+## Sentinel and Defender together
+
+![Reference architecture: the DugganUSA feed reaches Microsoft Sentinel through the TAXII connector, Defender for Endpoint through a custom-indicator sync, and Exchange Online through the Tenant Allow/Block List, all running inside the customer tenant](docs/reference-architecture.png)
+
+This repo is Path A, published today. Paths B (Defender for Endpoint custom indicators) and C (Exchange Online Tenant Allow/Block List) are verified in our own tenant and not yet published for customers. On 2026-12-04 the Path B sync loaded 4,996 indicators in alert-only mode through the real Defender for Endpoint API, read them back, and a test indicator raised a DugganUSA-titled alert (detection source CustomerTI) on an onboarded device about 11 minutes after it was created. Status: [docs.dugganusa.com/siem/defender-xdr](https://docs.dugganusa.com/siem/defender-xdr/).
+
 ## What It Does
 
 - Connects Sentinel to the DugganUSA TAXII 2.1 endpoint (friendly name `DugganUSA`)
