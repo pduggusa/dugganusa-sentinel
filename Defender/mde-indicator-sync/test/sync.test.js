@@ -203,9 +203,13 @@ test('a feed outage aborts before touching Defender', async () => {
   assert.equal(net.calls.filter((c) => !c.url.startsWith('https://analytics.dugganusa.com/')).length, 0);
 });
 
-test('--action Block is opt-in and applied to every imported indicator', async () => {
+test('--action Block is opt-in, needs protected domains, and is applied to every imported indicator', async () => {
+  const refused = stubNetwork();
+  const r = await run({ argv: ['--apply', '--action', 'Block'], env: ENV, fetch: refused.fetch, sleep: noSleep, now: NOW, log: quiet });
+  assert.match(r.result, /refused: --action Block needs DUGGANUSA_PROTECTED_DOMAINS/);
+  assert.equal(refused.calls.length, 0);
   const net = stubNetwork();
-  await run({ argv: ['--apply', '--action', 'Block'], env: ENV, fetch: net.fetch, sleep: noSleep, now: NOW, log: quiet });
+  await run({ argv: ['--apply', '--action', 'Block'], env: { ...ENV, DUGGANUSA_PROTECTED_DOMAINS: 'contoso.com' }, fetch: net.fetch, sleep: noSleep, now: NOW, log: quiet });
   const imports = net.calls.filter((c) => c.url.endsWith('/indicators/import'));
   assert.ok(imports.length > 0);
   for (const c of imports) for (const i of JSON.parse(c.body).Indicators) assert.equal(i.action, 'Block');
@@ -225,4 +229,35 @@ test('missing configuration fails before any network call', async () => {
   const net = stubNetwork();
   await assert.rejects(run({ argv: [], env: {}, fetch: net.fetch, sleep: noSleep, now: NOW, log: quiet }), /missing environment/);
   assert.equal(net.calls.length, 0);
+});
+
+test('safety list: platforms, providers and our own domains are never indicators; a tenant host on a platform is', () => {
+  const set = lib.makeSafetySet(), mine = lib.makeCustomerSet(['contoso.com', '*.fabrikam.net']);
+  const never = ['microsoft.com', 'login.microsoftonline.com', 'workers.dev', 'www.blogspot.com', 'sharepoint.com',
+    'portal.azure.com', 'dugganusa.com', 'docs.dugganusa.com', 'contoso.com', 'mail.contoso.com', 'x.fabrikam.net'];
+  const allowed = ['phish-1.workers.dev', 'scam.blogspot.com', 'evil.sharepoint.com', 'vm1.eastus.cloudapp.azure.com',
+    'evil-microsoft.com', 'microsoft.com.evil.example'];
+  for (const h of never) assert.equal(lib.isSafetyListed(h, set, mine), true, h);
+  for (const h of allowed) assert.equal(lib.isSafetyListed(h, set, mine), false, h);
+});
+
+test('buildDesired skips safety-listed domains, URL hosts, customer domains and the empty-file hash, and counts them', () => {
+  const lanesIn = {
+    domains: lib.parseCsv('domain,confidence,threat_type,source,first_seen\nlogin.microsoftonline.com,95,phish,feed-x,2026-12-01\n'
+      + 'phish-1.workers.dev,95,phish,feed-x,2026-12-01\nmail.contoso.com,95,phish,feed-x,2026-12-01\n'),
+    urls: lib.parseCsv('url,confidence,threat_type,source,first_seen\nhttps://www.dropbox.com/s/x,95,phish,feed-x,2026-12-01\n'),
+    hashes: lib.parseCsv(`hash,type,malware_family,confidence,first_seen,source\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855,sha256,x,95,2026-12-01,feed-x\n`),
+  };
+  const stats = {};
+  const d = lib.buildDesired(lanesIn, { now: NOW, customerSet: lib.makeCustomerSet(['contoso.com']), stats });
+  assert.deepEqual(d.map((i) => i.indicatorValue), ['phish-1.workers.dev']);
+  assert.equal(stats.safetyListed, 4);
+});
+
+test('a lane with a problem notice, a wrong header or nothing usable is failed, and removals stay off', async () => {
+  assert.equal(lib.laneProblem('ips', lib.parseCsvMeta(IPS)), null);                          // free-tier preamble is fine
+  assert.match(lib.laneProblem('ips', lib.parseCsvMeta('# result truncated at 5000 rows\n' + IPS.split('\n').slice(1).join('\n'))), /notice/);
+  assert.match(lib.laneProblem('ips', lib.parseCsvMeta('<html>oops</html>\n')), /header/);
+  assert.match(lib.laneProblem('ips', lib.parseCsvMeta('ip,confidence\n10.0.0.1,95\n')), /no usable rows/);
+  assert.match(lib.laneProblem('ips', lib.parseCsvMeta('ip,confidence\n')), /empty/);
 });

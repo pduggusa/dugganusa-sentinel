@@ -21,6 +21,9 @@
  *   DUGGANUSA_MAX_INDICATORS default 5000 (MDE allows 15,000 per tenant in total, shared with your own)
  *   DUGGANUSA_ACTION         Audit (default) | Warn | Block
  *   DUGGANUSA_DAYS           feed window in days, default 7 (curated campaign research is always included)
+ *   DUGGANUSA_PROTECTED_DOMAINS  your own domains, comma-separated: never made into indicators, with every
+ *                            subdomain. Required for Warn and Block. Major platforms, identity and mail providers,
+ *                            CDNs and link rewriters are protected by default (lib.js SAFETY_DOMAINS).
  *
  * Permission: WindowsDefenderATP application permission Ti.ReadWrite (the app sees and manages only the
  * indicators it created). Learn's Delete Indicator page lists only Ti.ReadWrite.All; if removals return 403
@@ -62,6 +65,7 @@ function config(env, args) {
     maxIndicators: Number(env.DUGGANUSA_MAX_INDICATORS || 5000),
     action: args.action || env.DUGGANUSA_ACTION || 'Audit',
     days: Number(env.DUGGANUSA_DAYS || 7),
+    protectedDomains: String(env.DUGGANUSA_PROTECTED_DOMAINS || '').split(',').map((d) => d.trim()).filter(Boolean),
   };
 }
 
@@ -90,10 +94,10 @@ async function fetchFeed(cfg, { fetch, sleep }) {
       headers: { Authorization: `Bearer ${cfg.feedKey}`, Accept: 'text/csv', 'User-Agent': 'dugganusa-mde-indicator-sync/1.0' },
     }), { sleep, tries: 2 });
     if (!res.ok) { failed.push(`${lane}=HTTP ${res.status}`); continue; }
-    const text = await res.text();
-    const rows = lib.parseCsv(text);
-    if (!rows.length) { failed.push(`${lane}=empty`); continue; }  // the corpus is never empty: treat as failure
-    lanes[lane] = rows;
+    const meta = lib.parseCsvMeta(await res.text());
+    const problem = lib.laneProblem(lane, meta);                       // notices, wrong header, empty, nothing usable
+    if (problem) { failed.push(`${lane}=${problem}`); continue; }      // a failed lane also turns removals off
+    lanes[lane] = meta.rows;
   }
   return { lanes, failed };
 }
@@ -133,6 +137,13 @@ async function run({ argv = process.argv.slice(2), env = process.env, fetch = gl
   const cfg = config(env, args);
   const summary = { mode: args.apply ? 'apply' : 'dry-run', action: cfg.action, startedAt: new Date(now).toISOString() };
 
+  if (args.apply && cfg.action !== 'Audit' && !cfg.protectedDomains.length) {
+    summary.result = `refused: --action ${cfg.action} needs DUGGANUSA_PROTECTED_DOMAINS (your own domains, comma-separated) so a feed `
+      + 'row can never block them. Audit (the default) does not need it.';
+    log(JSON.stringify(summary, null, 2));
+    return summary;
+  }
+
   const feed = await fetchFeed(cfg, { fetch, sleep });
   summary.feedLanes = Object.fromEntries(Object.entries(feed.lanes).map(([k, v]) => [k, v.length]));
   summary.feedFailures = feed.failed;
@@ -142,7 +153,13 @@ async function run({ argv = process.argv.slice(2), env = process.env, fetch = gl
     return summary;
   }
 
-  const desired = lib.buildDesired(feed.lanes, { minConfidence: cfg.minConfidence, maxIndicators: cfg.maxIndicators, action: cfg.action, now });
+  const safety = {};
+  const desired = lib.buildDesired(feed.lanes, {
+    minConfidence: cfg.minConfidence, maxIndicators: cfg.maxIndicators, action: cfg.action, now,
+    customerSet: lib.makeCustomerSet(cfg.protectedDomains), stats: safety,
+  });
+  summary.safetyListSkipped = safety.safetyListed;
+  summary.safetyListSamples = safety.safetySamples;
   const token = await getToken(cfg, { fetch });
   const existing = await listOwned(cfg, token, { fetch, sleep });
   const plan = lib.planReconcile(desired, existing, {

@@ -96,13 +96,19 @@ high-confidence set of them as custom indicators.
   observations, then everything else; newest first; up to 5,000 by default (`DUGGANUSA_MAX_INDICATORS`). Defender
   allows 15,000 active indicators per tenant in total, shared with your own, and the limit cannot be raised.
 - **What it skips:** CIDR ranges (Defender has none), private and reserved IPs, malformed domains, non-HTTP URLs.
+- **Never-indicator list:** the same protected list as the Exchange sync (Microsoft, Google, Apple, Amazon and other
+  providers, CDNs, mail-security link rewriters, shared hosting and DugganUSA's own domains). A value equal to or
+  under one of them is skipped, including file links hosted on github.com or drive.google.com. One customer's host
+  on a shared platform (`something.workers.dev`, `site.blogspot.com`) is still used: a Defender domain indicator
+  acts on that host, not on the platform. Add your own domains with `DUGGANUSA_PROTECTED_DOMAINS=contoso.com,contoso.net`;
+  those are skipped with every subdomain. The run summary reports `safetyListSkipped` and up to 10 samples.
 - **Action:** `Audit` with an alert by default. Audit alerts carry the indicator's own title ("DugganUSA: ...") and
-  severity. Choose `--action Block` (or `Warn`) to enforce; Microsoft raises only generic informational alerts for
+  severity. Choose `--action Block` (or `Warn`) to enforce; it refuses to run until `DUGGANUSA_PROTECTED_DOMAINS` is set; Microsoft raises only generic informational alerts for
   Block and Warn, so watch `hunting/standalone/11-...` for blocks.
 - **Expiry:** IPs and URLs 30 days, domains 60, hashes 120, named-campaign research 90; re-extended on each run
   while we still list the indicator. Anything we stop listing is removed on the next run.
 - **Safe by construction:** dry run unless `--apply`. It only touches indicators its own app created **and** whose
-  title starts with `DugganUSA:`. If a feed list fails to download it adds but never removes; it refuses to remove
+  title starts with `DugganUSA:`. If a feed list fails to download, carries a notice such as truncation or quota, has the wrong columns or nothing usable, it adds but never removes; it refuses to remove
   more than half of its indicators in one run unless you pass `--allow-mass-delete`. After writing, it reads the
   list back and reports the count.
 

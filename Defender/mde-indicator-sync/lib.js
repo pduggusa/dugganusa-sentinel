@@ -19,8 +19,11 @@ const CURATED_TTL_DAYS = 90;          // curated campaign research never expires
 const ACTIONS = new Set(['Audit', 'Warn', 'Block']);
 const DAY_MS = 86400000;
 
-/** RFC 4180 CSV -> array of objects keyed by the header. Lines starting with '#' before the header are skipped. */
-function parseCsv(text) {
+/**
+ * RFC 4180 CSV -> {rows, comments, header}. Lines starting with '#' are comments (the feed uses them for
+ * notices such as truncation or quota); rows are objects keyed by the lowercased header.
+ */
+function parseCsvMeta(text) {
   const records = [];
   let rec = [], field = '', inQ = false, touched = false;
   const s = String(text || '');
@@ -34,10 +37,31 @@ function parseCsv(text) {
     else if (c !== '\r') { field += c; touched = true; }
   }
   if (touched || field) { rec.push(field); records.push(rec); }
-  const rows = records.filter((r) => !(r.length === 1 && (r[0] === '' || r[0].startsWith('#'))));
-  if (!rows.length) return [];
+  const comments = records.filter((r) => r.length >= 1 && String(r[0]).startsWith('#')).map((r) => r.join(','));
+  const rows = records.filter((r) => !(r.length === 1 && r[0] === '') && !String(r[0]).startsWith('#'));
+  if (!rows.length) return { rows: [], comments, header: [] };
   const header = rows[0].map((h) => h.trim().toLowerCase());
-  return rows.slice(1).map((r) => Object.fromEntries(header.map((h, i) => [h, (r[i] ?? '').trim()])));
+  return { rows: rows.slice(1).map((r) => Object.fromEntries(header.map((h, i) => [h, (r[i] ?? '').trim()]))), comments, header };
+}
+
+/** Rows only (comments dropped). */
+function parseCsv(text) { return parseCsvMeta(text).rows; }
+
+const LANE_COLUMN = { ips: 'ip', domains: 'domain', urls: 'url', hashes: 'hash' };
+const BAD_NOTICE = /truncat|partial|incomplete|error|unauthori|quota|rate.?limit|exceeded/i;
+
+/**
+ * Why a fetched lane must not be trusted, or null when it is usable. A lane we cannot trust is reported
+ * as failed, which also turns removals off for that run (a partial feed must never delete indicators).
+ */
+function laneProblem(lane, meta) {
+  const bad = (meta.comments || []).find((c) => BAD_NOTICE.test(c));
+  if (bad) return `notice: ${clean(bad).slice(0, 120)}`;
+  const col = LANE_COLUMN[lane];
+  if (!meta.header.includes(col) || !meta.header.includes('confidence')) return `header missing ${col} or confidence`;
+  if (!meta.rows.length) return 'empty';
+  if (!meta.rows.some((r) => classify(lane, r))) return 'no usable rows';
+  return null;
 }
 
 function isPublicIPv4(ip) {
@@ -96,6 +120,99 @@ function classify(lane, row) {
   return null;
 }
 
+/**
+ * Domains we never turn into indicators, the same list the Exchange sync uses: major platforms and shared
+ * hosting (an indicator on the platform hits everyone on it), mail and identity providers, CDNs, mail-security
+ * link rewriters, and DugganUSA's own domains. A value equal to or under one of these is skipped and counted.
+ * A tenant's own host on a multi-tenant platform is still allowed (see PLATFORM_SUFFIXES). Add your own
+ * domains with DUGGANUSA_PROTECTED_DOMAINS (comma-separated); those are skipped with every subdomain.
+ */
+const SAFETY_DOMAINS = [
+  'microsoft.com','office.com','office.net','office365.com','microsoftonline.com','microsoftonline-p.com','live.com',
+  'outlook.com','hotmail.com','msn.com','windows.com','windows.net','windowsupdate.com','azure.com','azure.net',
+  'azureedge.net','azurewebsites.net','azurefd.net','cloudapp.net','sharepoint.com','sharepointonline.com',
+  'onmicrosoft.com','onedrive.com','1drv.ms','skype.com','bing.com','msauth.net','msftauth.net','aka.ms',
+  'microsoftstore.com','xbox.com','visualstudio.com','dynamics.com','powerbi.com','teams.microsoft.com',
+  'safelinks.protection.outlook.com','linkedin.com','github.com','githubusercontent.com','github.io',
+  'githubassets.com','google.com','googleapis.com','gstatic.com','gmail.com','googlemail.com','googleusercontent.com',
+  'googlevideo.com','youtube.com','ytimg.com','goo.gl','g.co','firebaseapp.com','web.app','appspot.com',
+  'blogspot.com','withgoogle.com','apple.com','icloud.com','me.com','amazon.com','amazonaws.com','cloudfront.net',
+  'awsstatic.com','facebook.com','fbcdn.net','instagram.com','whatsapp.com','whatsapp.net','twitter.com','x.com',
+  't.co','yahoo.com','aol.com','proton.me','protonmail.com','zoom.us','slack.com','salesforce.com','force.com',
+  'dropbox.com','dropboxusercontent.com','box.com','docusign.com','docusign.net','adobe.com','paypal.com',
+  'wikipedia.org','mozilla.org','mozilla.net','zendesk.com','atlassian.net','atlassian.com','notion.so',
+  'cloudflare.com','cloudflare.net','pages.dev','workers.dev','r2.dev','akamai.net','akamaihd.net','akamaized.net',
+  'edgekey.net','edgesuite.net','fastly.net','fastly.com','gitlab.com','gitlab.io','bitbucket.org','herokuapp.com',
+  'vercel.app','netlify.app','netlify.com','onrender.com','fly.dev','wixsite.com','wix.com','squarespace.com',
+  'shopify.com','myshopify.com','wordpress.com','wp.com','medium.com','weebly.com','godaddysites.com',
+  'digitaloceanspaces.com','ondigitalocean.app','sendgrid.net','mailchimp.com','list-manage.com','mcusercontent.com',
+  'digicert.com','letsencrypt.org','sectigo.com','cloud.microsoft','microsoft365.com','live.net','msecnd.net',
+  'trafficmanager.net','static.microsoft','urldefense.com','urldefense.proofpoint.com','proofpoint.com',
+  'pphosted.com','mimecast.com','mimecastprotect.com','cudasvc.com','barracudanetworks.com','trendmicro.com',
+  'sophos.com','cisco.com','messagelabs.com','symanteccloud.com','avanan.click','checkpoint.com','fireeye.com',
+  'trellix.com','forcepoint.net','zscaler.net','zscaler.com','safelinks.protection.office365.us','translate.goog',
+  'ampproject.org','ampproject.net','notion.site','canva.com','canva.site','webflow.io','framer.app','framer.website',
+  'glitch.me','replit.app','repl.co','surge.sh','jimdo.com','jimdosite.com','typeform.com','jotform.com',
+  'hubspot.com','hs-sites.com','zoho.com','zohopublic.com','sharepoint-df.com','ipfs.io','dweb.link',
+  'cloudflare-ipfs.com','azurestaticapps.net','dugganusa.com','aipmsec.com'
+];
+/** SHA-256 values that are never malware: the empty file. */
+const BENIGN_HASHES = new Set(['e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855']);
+
+function makeSafetySet() { return new Set(SAFETY_DOMAINS); }
+
+/** The customer's own domains (DUGGANUSA_PROTECTED_DOMAINS): equal to or under them is always skipped. */
+function makeCustomerSet(list) {
+  const set = new Set();
+  for (const d of [].concat(list || [])) {
+    const v = String(d || '').trim().toLowerCase().replace(/^\*\./, '').replace(/\.$/, '');
+    if (v) set.add(v);
+  }
+  return set;
+}
+
+/**
+ * Multi-tenant platforms: each subdomain belongs to a different customer of the platform (abc.workers.dev,
+ * site.blogspot.com). The platform itself is never an indicator, but one tenant's host on it can be: a Defender
+ * DomainName or Url indicator acts on that exact host, not on the platform's other tenants.
+ */
+const PLATFORM_SUFFIXES = new Set([
+  'azurewebsites.net','azurefd.net','azureedge.net','azurestaticapps.net','cloudapp.net','trafficmanager.net',
+  'sharepoint.com','onmicrosoft.com','github.io','githubusercontent.com','firebaseapp.com','web.app','appspot.com',
+  'blogspot.com','amazonaws.com','cloudfront.net','pages.dev','workers.dev','r2.dev','gitlab.io','herokuapp.com',
+  'vercel.app','netlify.app','onrender.com','fly.dev','wixsite.com','myshopify.com','wordpress.com','weebly.com',
+  'godaddysites.com','digitaloceanspaces.com','ondigitalocean.app','notion.site','canva.site','webflow.io',
+  'framer.app','framer.website','glitch.me','replit.app','repl.co','surge.sh','jimdosite.com','hs-sites.com',
+  'ipfs.io','dweb.link','translate.goog','force.com','atlassian.net','zendesk.com','mcusercontent.com',
+  'cloudapp.azure.com','s3.amazonaws.com','elasticbeanstalk.com','execute-api.amazonaws.com',
+]);
+
+/**
+ * True when host must not become an indicator:
+ * - it equals a protected domain or its www. host (never block a platform, provider or DugganUSA itself);
+ * - it is under a protected domain that is NOT a multi-tenant platform (login.microsoftonline.com);
+ * - it is equal to or under one of the customer's own protected domains (always the whole subtree).
+ */
+function isSafetyListed(host, set, customer) {
+  const h = String(host || '').toLowerCase().replace(/\.$/, '');
+  const labels = h.split('.').filter(Boolean);
+  const suffixes = labels.map((_, i) => labels.slice(i).join('.'));   // longest first
+  if (customer && suffixes.some((x) => customer.has(x))) return true;
+  for (let i = 0; i < suffixes.length; i++) {
+    const own = i === 0 || (i === 1 && labels[0] === 'www');
+    if (PLATFORM_SUFFIXES.has(suffixes[i])) return own;               // the platform itself: never; a tenant on it: allowed
+    if (set.has(suffixes[i])) return true;                            // a protected domain or anything under it
+  }
+  return false;
+}
+
+/** The host a candidate would act on, or null for IPs (never on the safety list by name) and hashes. */
+function candidateHost(c) {
+  if (c.indicatorType === 'DomainName') return c.indicatorValue;
+  if (c.indicatorType === 'Url') { try { return new URL(c.indicatorValue).hostname; } catch { return null; } }
+  return null;
+}
+
 const CURATED_SOURCE = /^(research-import|manual-batch)/i;
 const FIRST_PARTY_SOURCE = /^(edge-honeypot|dugganusa-|github-hunt)/i;
 function sourceTier(source) {
@@ -113,10 +230,15 @@ const clean = (s) => String(s || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').tri
 /**
  * Choose what should exist in MDE.
  * @param {Record<string, object[]>} lanes  {ips:[...], domains:[...], urls:[...], hashes:[...]} parsed CSV rows
- * @param {{minConfidence:number, maxIndicators:number, action:string, now:number}} opts
+ * @param {{minConfidence:number, maxIndicators:number, action:string, now:number, safetySet?:Set<string>, customerSet?:Set<string>, stats?:object}} opts
+ *   stats, when given, receives {safetyListed, safetySamples}.
  */
 function buildDesired(lanes, opts) {
   const { minConfidence = 80, maxIndicators = 5000, action = 'Audit', now = Date.now() } = opts || {};
+  const safetySet = (opts && opts.safetySet) || makeSafetySet();
+  const customerSet = (opts && opts.customerSet) || makeCustomerSet();
+  const stats = (opts && opts.stats) || {};
+  stats.safetyListed = 0; stats.safetySamples = [];
   if (!ACTIONS.has(action)) throw new Error(`action must be one of ${[...ACTIONS].join(', ')}`);
   if (maxIndicators > MDE_TENANT_LIMIT) throw new Error(`maxIndicators ${maxIndicators} exceeds the MDE tenant limit of ${MDE_TENANT_LIMIT}`);
   const byKey = new Map();
@@ -124,6 +246,12 @@ function buildDesired(lanes, opts) {
     for (const row of rows || []) {
       const c = classify(lane, row);
       if (!c) continue;
+      const host = candidateHost(c);
+      if ((host && isSafetyListed(host, safetySet, customerSet)) || BENIGN_HASHES.has(c.indicatorValue)) {
+        stats.safetyListed++;
+        if (stats.safetySamples.length < 10) stats.safetySamples.push(c.indicatorValue);
+        continue;
+      }
       const confidence = Math.min(95, Number(row.confidence));
       if (!Number.isFinite(confidence) || confidence < minConfidence) continue;
       const source = clean(row.source);
@@ -210,5 +338,5 @@ function chunk(arr, n) { const out = []; for (let i = 0; i < arr.length; i += n)
 
 module.exports = {
   TITLE_PREFIX, MDE_TENANT_LIMIT, TTL_DAYS, CURATED_TTL_DAYS,
-  parseCsv, classify, sourceTier, buildDesired, toIndicator, isOwned, planReconcile, importBody, chunk, isPublicIPv4,
+  parseCsv, parseCsvMeta, laneProblem, SAFETY_DOMAINS, PLATFORM_SUFFIXES, makeSafetySet, makeCustomerSet, isSafetyListed, classify, sourceTier, buildDesired, toIndicator, isOwned, planReconcile, importBody, chunk, isPublicIPv4,
 };
