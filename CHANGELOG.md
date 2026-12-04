@@ -2,6 +2,13 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.6.3] - 2026-12-03
+
+### Documentation
+- Deploy to Azure button for the `DUSA-Enrich-Incident` playbook in the README, plus a plain-words walkthrough at https://docs.dugganusa.com/siem/enrich-incidents/.
+- Clearer descriptions for every playbook parameter in the portal form. No change to what the playbook does.
+- README: the Content hub solution is submitted as Azure/Azure-Sentinel PR #15880 (5 analytic rules, 8 hunting queries, workbook), waiting for review.
+
 ## [1.6.2] - 2026-12-03
 
 ### Added

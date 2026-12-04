@@ -13,26 +13,29 @@
   "parameters": {
     "PlaybookName": {
       "type": "string",
-      "defaultValue": "DUSA-Enrich-Incident"
+      "defaultValue": "DUSA-Enrich-Incident",
+      "metadata": {
+        "description": "Name of the Logic App this creates. Keep the default unless you run more than one copy; the automation rule lists the playbook by this name."
+      }
     },
     "KeyVaultName": {
       "type": "string",
       "metadata": {
-        "description": "An existing Key Vault in THIS resource group that uses Azure RBAC (not access policies). The playbook reads its DugganUSA key from here with its managed identity."
+        "description": "Name of a Key Vault you already have, in the SAME resource group you are deploying to, using the Azure role-based access control permission model (not access policies). The playbook reads the DugganUSA key from it with its own managed identity, so the key never appears in the playbook."
       }
     },
     "SecretName": {
       "type": "string",
       "defaultValue": "dugganusa-api-key",
       "metadata": {
-        "description": "Name of the secret holding the DugganUSA Pro key."
+        "description": "Name of the Key Vault secret that holds your DugganUSA Pro key. Keep the default unless your secret has another name."
       }
     },
     "DugganUSAKey": {
       "type": "securestring",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. If given, the deployment writes it to the vault as SecretName. Leave empty if the secret already exists. Pro key: correlate returns 403 to a Free key, and every row would read unknown."
+        "description": "Optional. Leave empty if the secret is already in your Key Vault (recommended). If you paste a key here, the deployment writes it to the vault as SecretName. Needs a Pro key: with a Free key every lookup is refused and every row reads unknown."
       }
     },
     "Mode": {
@@ -44,14 +47,17 @@
         "tag-and-raise"
       ],
       "metadata": {
-        "description": "comment-only: comment, nothing else. tag-only: comment and DUSA:<verdict> tags. tag-and-raise: also raise severity to High on strong evidence. Never lowers, never closes."
+        "description": "What the playbook may change. comment-only: adds a comment, nothing else. tag-only (default): comment plus DUSA:<verdict> tags. tag-and-raise: also raises severity to High when DugganUSA's own evidence is strong. It never lowers severity and never closes an incident."
       }
     },
     "SeverityConfidenceFloor": {
       "type": "int",
       "defaultValue": 80,
       "minValue": 0,
-      "maxValue": 95
+      "maxValue": 95,
+      "metadata": {
+        "description": "Used only in tag-and-raise mode. Severity is raised only for a DugganUSA observed or curated indicator at or above this confidence (0-95). Default 80."
+      }
     },
     "MaxIndicators": {
       "type": "int",
@@ -59,7 +65,7 @@
       "minValue": 1,
       "maxValue": 25,
       "metadata": {
-        "description": "Lookups per incident (each is one DugganUSA query)."
+        "description": "Most indicators looked up per incident. Each is one DugganUSA query; any beyond this number are not looked up. Default 10."
       }
     },
     "SkipDomains": {
@@ -73,7 +79,7 @@
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "Give the playbook identity Microsoft Sentinel Responder on this resource group so it can comment and tag. Needs Owner or User Access Administrator; set false and grant it by hand otherwise."
+        "description": "true (default): give the playbook's identity Microsoft Sentinel Responder on this resource group so it can comment and tag. Needs Owner or User Access Administrator. Set false if you cannot grant roles, and have an admin grant it by hand."
       }
     }
   },

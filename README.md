@@ -35,7 +35,7 @@ az deployment group create \
 
 ## Microsoft Sentinel Content hub
 
-A Content hub solution, **DugganUSA Threat Intelligence**, is in preparation for the Azure/Azure-Sentinel repository (community-supported). It adds a connector page that deploys this same template, two analytic rules (IP indicator in ASIM network sessions, domain indicator in ASIM DNS activity) and a workbook. Until it is listed, use the Deploy to Azure button above.
+A Content hub solution, **DugganUSA Threat Intelligence** (community-supported), has been submitted to Microsoft as [Azure/Azure-Sentinel PR #15880](https://github.com/Azure/Azure-Sentinel/pull/15880) and is waiting for review. It adds a connector page that deploys this same template, 5 analytic rules, 8 hunting queries and a workbook. Until it is listed, use the Deploy to Azure button above.
 
 ## What's New in 1.4.0 (2026-10-19): verified in a real Sentinel workspace
 
@@ -115,6 +115,12 @@ Not installed by the template: `dugganusa-tor-relay-match.kql` matches connectio
 | `not-held` | No record |
 | `unknown` | The lookup failed or was incomplete. **Never read it as clean.** |
 
+### Deploy the playbook
+
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FPlaybooks%2Fdugganusa-enrich-incident%2Fazuredeploy.json)
+
+Before you click: put your DugganUSA Pro key in a Key Vault (Azure RBAC permission model) in the resource group you will deploy to. In the form, pick that resource group, type the vault's name, and leave the DugganUSAKey field empty. Then attach the playbook with an automation rule (below). Plain-words walkthrough: https://docs.dugganusa.com/siem/enrich-incidents/
+
 Modes: `comment-only`, `tag-only` (default), `tag-and-raise`. The lookup needs a **Pro** key: `correlate` answers a Free key with 403, and every row would read `unknown`.
 
 The playbook reads your key from **your own Key Vault** with its managed identity, so the key is never in the workflow definition or its run history. Use a vault in the same resource group with **Azure RBAC** enabled. The template grants the playbook **Key Vault Secrets User** on it. Pass `DugganUSAKey` once to have the deployment write the secret, or leave it out if `SecretName` already exists.
@@ -128,7 +134,7 @@ az deployment group create -g <rg-with-your-workspace> \
 
 **What leaves your tenant:** public IP addresses, file hashes, and domain names (for a URL, only its host: never its path, query string or fragment). These are never sent: private and reserved addresses (RFC 1918, loopback, link-local, 100.64.0.0/10, IPv6 ULA and link-local), single-label names, internal suffixes (.local, .internal, .lan, .corp, .home.arpa, .localdomain, reverse DNS), and anything you list in `SkipDomains` (your own domains). Accounts, hosts and mailboxes are never read.
 
-Then attach it with an automation rule: **Automation > Create > Automation rule**, trigger **When incident is created**, action **Run playbook > DUSA-Enrich-Incident**. Sentinel needs the **Microsoft Sentinel Automation Contributor** role on the playbook's resource group (the portal offers to grant it). The template gives the playbook's managed identity **Microsoft Sentinel Responder** on the same resource group so it can comment and tag; set `GrantResponderRole=false` if you assign roles yourself. Logic Apps bills each run (Consumption plan); the automation rule does not run anything else.
+Then attach it with an automation rule: **Automation > Create > Automation rule** (in the Defender portal: **Microsoft Sentinel > Configuration > Automation**), trigger **When incident is created**, action **Run playbook > DUSA-Enrich-Incident**. Sentinel needs the **Microsoft Sentinel Automation Contributor** role on the playbook's resource group (the portal offers to grant it). The template gives the playbook's managed identity **Microsoft Sentinel Responder** on the same resource group so it can comment and tag; set `GrantResponderRole=false` if you assign roles yourself. Logic Apps bills each run (Consumption plan); the automation rule does not run anything else.
 
 Verified 2026-12-03 in DugganUSA's own workspace on a test incident with an observed IP, a curated domain, a not-held IP, a crafted URL and a private address. The private address was skipped and the crafted URL was HTML-escaped. The comment, all three tags and the Low to High raise were read back through the Sentinel API.
 
