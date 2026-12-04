@@ -101,7 +101,9 @@ high-confidence set of them as custom indicators.
   under one of them is skipped, including file links hosted on github.com or drive.google.com. One customer's host
   on a shared platform (`something.workers.dev`, `site.blogspot.com`) is still used: a Defender domain indicator
   acts on that host, not on the platform. Add your own domains with `DUGGANUSA_PROTECTED_DOMAINS=contoso.com,contoso.net`;
-  those are skipped with every subdomain. The run summary reports `safetyListSkipped` and up to 10 samples.
+  those are skipped with every subdomain. Include your own Microsoft 365 hosts too (`contoso.sharepoint.com`,
+  `contoso-my.sharepoint.com`, `contoso.onmicrosoft.com`): the sync cannot read them, and other tenants' hosts on
+  sharepoint.com are not protected. The run summary reports `safetyListSkipped` and up to 10 samples.
 - **Action:** `Audit` with an alert by default. Audit alerts carry the indicator's own title ("DugganUSA: ...") and
   severity. Choose `--action Block` (or `Warn`) to enforce; it refuses to run until `DUGGANUSA_PROTECTED_DOMAINS` is set; Microsoft raises only generic informational alerts for
   Block and Warn, so watch `hunting/standalone/11-...` for blocks.

@@ -138,7 +138,7 @@ async function run({ argv = process.argv.slice(2), env = process.env, fetch = gl
   const summary = { mode: args.apply ? 'apply' : 'dry-run', action: cfg.action, startedAt: new Date(now).toISOString() };
 
   if (args.apply && cfg.action !== 'Audit' && !cfg.protectedDomains.length) {
-    summary.result = `refused: --action ${cfg.action} needs DUGGANUSA_PROTECTED_DOMAINS (your own domains, comma-separated) so a feed `
+    summary.result = `refused: --action ${cfg.action} needs DUGGANUSA_PROTECTED_DOMAINS (your own domains and your <tenant>.sharepoint.com, <tenant>-my.sharepoint.com and <tenant>.onmicrosoft.com hosts, comma-separated) so a feed `
       + 'row can never block them. Audit (the default) does not need it.';
     log(JSON.stringify(summary, null, 2));
     return summary;

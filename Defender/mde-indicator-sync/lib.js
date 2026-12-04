@@ -178,13 +178,30 @@ function makeCustomerSet(list) {
  */
 const PLATFORM_SUFFIXES = new Set([
   'azurewebsites.net','azurefd.net','azureedge.net','azurestaticapps.net','cloudapp.net','trafficmanager.net',
-  'sharepoint.com','onmicrosoft.com','github.io','githubusercontent.com','firebaseapp.com','web.app','appspot.com',
-  'blogspot.com','amazonaws.com','cloudfront.net','pages.dev','workers.dev','r2.dev','gitlab.io','herokuapp.com',
+  'sharepoint.com','onmicrosoft.com','github.io','firebaseapp.com','web.app','appspot.com',
+  'blogspot.com','cloudfront.net','pages.dev','workers.dev','r2.dev','gitlab.io','herokuapp.com',
   'vercel.app','netlify.app','onrender.com','fly.dev','wixsite.com','myshopify.com','wordpress.com','weebly.com',
   'godaddysites.com','digitaloceanspaces.com','ondigitalocean.app','notion.site','canva.site','webflow.io',
   'framer.app','framer.website','glitch.me','replit.app','repl.co','surge.sh','jimdosite.com','hs-sites.com',
   'ipfs.io','dweb.link','translate.goog','force.com','atlassian.net','zendesk.com','mcusercontent.com',
-  'cloudapp.azure.com','s3.amazonaws.com','elasticbeanstalk.com','execute-api.amazonaws.com',
+  'cloudapp.azure.com','elasticbeanstalk.com',
+]);
+
+/**
+ * AWS hosts that belong to one customer: <bucket>.s3.amazonaws.com, <bucket>.s3.<region>.amazonaws.com,
+ * <bucket>.s3-<region>.amazonaws.com and ec2-<ip>.<region>.compute.amazonaws.com. Service endpoints
+ * (s3.us-east-1.amazonaws.com) do not match and stay protected under amazonaws.com.
+ */
+const AWS_TENANT_HOST = /^(?:(?!s3\.)[a-z0-9][a-z0-9.-]{1,62}\.s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com|ec2-\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3}\.[a-z0-9-]+\.compute\.amazonaws\.com)$/;
+
+/**
+ * First labels a platform keeps for itself (login.salesforce-style hosts, raw/gist on GitHub, the platform's
+ * own www/api/cdn). A host on a platform whose first label is one of these is protected, not a tenant.
+ */
+const PLATFORM_OWN_LABELS = new Set([
+  'www', 'login', 'logon', 'signin', 'sso', 'auth', 'id', 'identity', 'accounts', 'account', 'my', 'api', 'app', 'apps',
+  'portal', 'admin', 'console', 'dashboard', 'static', 'cdn', 'assets', 'media', 'img', 'images', 'files', 'raw',
+  'gist', 'objects', 'codeload', 'docs', 'help', 'support', 'status', 'blog', 'mail', 'email', 'secure', 'pages',
 ]);
 
 /**
@@ -198,9 +215,11 @@ function isSafetyListed(host, set, customer) {
   const labels = h.split('.').filter(Boolean);
   const suffixes = labels.map((_, i) => labels.slice(i).join('.'));   // longest first
   if (customer && suffixes.some((x) => customer.has(x))) return true;
+  if (AWS_TENANT_HOST.test(h)) return false;                          // one customer's S3 bucket or EC2 host
   for (let i = 0; i < suffixes.length; i++) {
-    const own = i === 0 || (i === 1 && labels[0] === 'www');
-    if (PLATFORM_SUFFIXES.has(suffixes[i])) return own;               // the platform itself: never; a tenant on it: allowed
+    // The platform itself, or a host the platform keeps for itself (raw., login., www.): never. A tenant: allowed.
+    const own = i === 0 || (i === 1 && PLATFORM_OWN_LABELS.has(labels[0]));
+    if (PLATFORM_SUFFIXES.has(suffixes[i])) return own;
     if (set.has(suffixes[i])) return true;                            // a protected domain or anything under it
   }
   return false;
@@ -338,5 +357,5 @@ function chunk(arr, n) { const out = []; for (let i = 0; i < arr.length; i += n)
 
 module.exports = {
   TITLE_PREFIX, MDE_TENANT_LIMIT, TTL_DAYS, CURATED_TTL_DAYS,
-  parseCsv, parseCsvMeta, laneProblem, SAFETY_DOMAINS, PLATFORM_SUFFIXES, makeSafetySet, makeCustomerSet, isSafetyListed, classify, sourceTier, buildDesired, toIndicator, isOwned, planReconcile, importBody, chunk, isPublicIPv4,
+  parseCsv, parseCsvMeta, laneProblem, SAFETY_DOMAINS, PLATFORM_SUFFIXES, PLATFORM_OWN_LABELS, makeSafetySet, makeCustomerSet, isSafetyListed, classify, sourceTier, buildDesired, toIndicator, isOwned, planReconcile, importBody, chunk, isPublicIPv4,
 };

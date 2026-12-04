@@ -232,11 +232,14 @@ test('missing configuration fails before any network call', async () => {
 });
 
 test('safety list: platforms, providers and our own domains are never indicators; a tenant host on a platform is', () => {
-  const set = lib.makeSafetySet(), mine = lib.makeCustomerSet(['contoso.com', '*.fabrikam.net']);
+  const set = lib.makeSafetySet(), mine = lib.makeCustomerSet(['contoso.com', '*.fabrikam.net', 'contoso.sharepoint.com', 'contoso-my.sharepoint.com']);
   const never = ['microsoft.com', 'login.microsoftonline.com', 'workers.dev', 'www.blogspot.com', 'sharepoint.com',
+    'raw.githubusercontent.com', 'objects.githubusercontent.com', 's3.us-east-1.amazonaws.com', 'login.force.com',
+    'api.workers.dev', 's3.amazonaws.com', 'contoso.sharepoint.com', 'contoso-my.sharepoint.com',
     'portal.azure.com', 'dugganusa.com', 'docs.dugganusa.com', 'contoso.com', 'mail.contoso.com', 'x.fabrikam.net'];
   const allowed = ['phish-1.workers.dev', 'scam.blogspot.com', 'evil.sharepoint.com', 'vm1.eastus.cloudapp.azure.com',
-    'evil-microsoft.com', 'microsoft.com.evil.example'];
+    'evil-microsoft.com', 'microsoft.com.evil.example', 'bucket.s3.amazonaws.com', 'jsma.s3.us-west-2.amazonaws.com',
+    'ec2-52-89-237-150.us-west-2.compute.amazonaws.com'];
   for (const h of never) assert.equal(lib.isSafetyListed(h, set, mine), true, h);
   for (const h of allowed) assert.equal(lib.isSafetyListed(h, set, mine), false, h);
 });
