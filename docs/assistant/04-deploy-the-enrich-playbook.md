@@ -40,6 +40,7 @@ Azure portal **Logic apps > DUSA-Enrich-Incident > Run history**:
 | Verdicts but blank columns | A Free key: it gets the verdict only. Normal |
 | *What it did* and *Tooling* blank on an IP | Our edge has not seen that address, or the server predates them. Domains and hashes never have them |
 | Succeeded, no comment | No public indicator left after the private-address and `SkipDomains` filters. Normal |
+| Failed, comment says *nothing looked up* | The `SkipDomains` check did not complete, so the playbook stopped before sending anything (1.9.1). Open the run history to see which step failed |
 | Related cases: *could not search this workspace (HTTP 403)* | The playbook lacks **Log Analytics Reader** on the workspace (deployed with `GrantResponderRole=false`, or the role has not applied yet). Grant it; it is unknown, not "no related cases" |
 | Related cases covers fewer days than asked | The workspace keeps less. The comment names the date it reaches back to; raise retention to 90 days (free with Sentinel) |
 | Never closes or downgrades on earlier benign cases | By design. Do not build that automation (AGENTS.md rule 6) |
