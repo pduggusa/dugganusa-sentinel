@@ -95,7 +95,7 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Name of a chat model deployment on that endpoint (a model that accepts temperature and max_tokens, such as a gpt-4o or gpt-4.1 family deployment). Empty: no AI summary."
+        "description": "Optional. Name of a chat model deployment on that endpoint (a chat model that accepts temperature and max_completion_tokens, such as gpt-5.4-mini or the gpt-4.1 family; deployment). Empty: no AI summary."
       }
     },
     "AzureOpenAIAccountName": {
@@ -1038,7 +1038,7 @@
                             }
                           ],
                           "temperature": 0,
-                          "max_tokens": 250
+                          "max_completion_tokens": 800
                         },
                         "authentication": {
                           "type": "ManagedServiceIdentity",
@@ -1166,7 +1166,7 @@
                         "path": "/Incidents/Comment",
                         "body": {
                           "incidentArmId": "@triggerBody()?['object']?['id']",
-                          "message": "<p><b>DUSA - analyst summary (AI, advisory only)</b>: not written (HTTP @{coalesce(outputs('Ask_AI')?['statusCode'], 0)}). The plain explanations in the related-cases comment stand. 401 or 403: give the playbook Cognitive Services OpenAI User on the Azure OpenAI resource. 400: the deployment may be a model that does not accept temperature or max_tokens; use a chat model deployment.</p>"
+                          "message": "<p><b>DUSA - analyst summary (AI, advisory only)</b>: not written (HTTP @{coalesce(outputs('Ask_AI')?['statusCode'], 0)}). The plain explanations in the related-cases comment stand. 401 or 403: give the playbook Cognitive Services OpenAI User on the Azure OpenAI resource. 400: the deployment may be a model that does not accept temperature or max_completion_tokens; use a chat model deployment such as gpt-5.4-mini.</p>"
                         }
                       }
                     }

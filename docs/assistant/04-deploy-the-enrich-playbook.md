@@ -46,4 +46,4 @@ Azure portal **Logic apps > DUSA-Enrich-Incident > Run history**:
 | Two cases are not linked though they share an address | The address is `not-held` or `unknown` in this case, or a public DNS resolver, private address or reserved name. Only indicators DugganUSA holds link cases. By design |
 | *DUSA - analyst summary (AI)*: not written (HTTP 401/403) | Grant the playbook **Cognitive Services OpenAI User** on the Azure OpenAI resource |
 | AI summary shows "No next step shown" | The model's next step was not exactly one of the five allowed choices, so the playbook dropped it. By design |
-| AI summary: HTTP 400 | The deployment is a model that refuses `temperature` or `max_tokens` (some reasoning models). Point it at a chat model deployment |
+| AI summary: HTTP 400 | The deployment is a model that refuses `temperature` or `max_completion_tokens` (some reasoning models). Point it at a chat model deployment |
