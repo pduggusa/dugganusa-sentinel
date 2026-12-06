@@ -3,7 +3,7 @@
   "contentVersion": "1.0.0.0",
   "metadata": {
     "title": "DugganUSA \u2014 Report Feed Hit (Liveness Axis)",
-    "description": "Microsoft Sentinel playbook (opt-in). When an incident is created, it reports back to POST /api/v1/feed/hit which DugganUSA indicators appeared in it, so the LIVENESS axis (/api/v1/feed-efficacy) reflects that our published indicators fire on real traffic. PRIVACY FILTER (1.8.1): before anything is sent, the playbook runs one Log Analytics query in YOUR workspace with its managed identity (Log Analytics Reader) and keeps only the incident's IP and URL entity values that exactly match a DugganUSA indicator in ThreatIntelIndicators (Source containing FeedSourceName, or the DugganUSA STIX identity): an IP must equal the indicator's value, a URL must equal the indicator URL character for character. Private, loopback, link-local, CGNAT (100.64.0.0/10), documentation, multicast and reserved addresses, IPv6 ULA and link-local, and public DNS resolvers (IPv4 and IPv6, compared as addresses, not text) are dropped unconditionally, also as URL hosts (bracketed IPv6 included). What is sent is the matched indicator value as it appears in the DugganUSA feed, plus action/direction/count; never Account, Host, Mailbox or any other entity. If nothing matches, or the query fails, nothing is sent. Versions 1.8.0 and earlier sent every IP and URL entity on the incident: redeploy this version.",
+    "description": "Microsoft Sentinel playbook (opt-in). When an incident is created, it reports back to POST /api/v1/feed/hit which DugganUSA indicators appeared in it, so the LIVENESS axis (/api/v1/feed-efficacy) reflects that our published indicators fire on real traffic. PRIVACY FILTER (1.9.0): before anything is sent, the playbook runs one Log Analytics query in YOUR workspace with its managed identity (Log Analytics Reader) and keeps only the incident's IP and URL entity values that exactly match a DugganUSA indicator in ThreatIntelIndicators (Source containing FeedSourceName, or the DugganUSA STIX identity): an IP must equal the indicator's value, a URL must equal the indicator URL character for character. Private, loopback, link-local, CGNAT (100.64.0.0/10), documentation, multicast and reserved addresses, IPv6 ULA and link-local, and public DNS resolvers (IPv4 and IPv6, compared as addresses, not text) are dropped unconditionally, also as URL hosts (bracketed IPv6 included). What is sent is the matched indicator value as it appears in the DugganUSA feed, plus action/direction/count; never Account, Host, Mailbox or any other entity. If nothing matches, or the query fails, nothing is sent. Versions 1.8.0 and earlier sent every IP and URL entity on the incident: redeploy this version.",
     "author": "DugganUSA LLC"
   },
   "parameters": {
@@ -17,7 +17,7 @@
     "WorkspaceName": {
       "type": "string",
       "metadata": {
-        "description": "Name of the Microsoft Sentinel (Log Analytics) workspace in this resource group, the one the DugganUSA TAXII connector writes to. The playbook queries its ThreatIntelIndicators table so that only values that are DugganUSA indicators are reported (new in 1.8.1, required)."
+        "description": "Name of the Microsoft Sentinel (Log Analytics) workspace in this resource group, the one the DugganUSA TAXII connector writes to. The playbook queries its ThreatIntelIndicators table so that only values that are DugganUSA indicators are reported (new in 1.9.0, required)."
       }
     },
     "FeedSourceName": {
@@ -297,7 +297,7 @@
                         "uri": "@parameters('FeedHitUrl')",
                         "headers": {
                           "Content-Type": "application/json",
-                          "User-Agent": "DUSA-Report-Hit/1.8.1",
+                          "User-Agent": "DUSA-Report-Hit/1.9.0",
                           "Authorization": "@{concat('Bearer ', body('Get_DugganUSA_key')?['value'])}"
                         },
                         "body": {

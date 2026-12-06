@@ -38,7 +38,7 @@ Base URL `https://analytics.dugganusa.com`, docs at `/docs` (free key at `/stix/
 
 - TAXII 2.1 API root: `/api/v1/taxii/` (collection `dugganusa-threat-intel`). The pre-1.4.0 root `/api/v1/stix-feed/taxii2` + `dugganusa-threats` is still served for existing deployments.
 - `GET /api/v1/tor/relays` - used by the Tor relay hunting query.
-- `POST /api/v1/feed/hit` - opt-in match report from the playbook: only values that exactly match a DugganUSA indicator in the customer's `ThreatIntelIndicators` (filtered in their workspace before sending, 1.8.1). Every HTTP call a playbook makes to DugganUSA carries `User-Agent: DUSA-<Playbook>/<version>`.
+- `POST /api/v1/feed/hit` - opt-in match report from the playbook: only values that exactly match a DugganUSA indicator in the customer's `ThreatIntelIndicators` (filtered in their workspace before sending, 1.9.0). Every HTTP call a playbook makes to DugganUSA carries `User-Agent: DUSA-<Playbook>/<version>`.
 
 ## Contributing
 

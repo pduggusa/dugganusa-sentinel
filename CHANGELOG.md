@@ -2,11 +2,13 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
-## [1.8.1] - 2026-12-06
+## [1.9.0] - 2026-12-06
+
+The core pack stays fixed logic; AI moves to the optional DUSA AI Pack for Pro and Enterprise. **Breaking:** `DUSA-Enrich-Incident` no longer takes the Azure OpenAI parameters: drop them from saved parameter files before redeploying.
 
 ### Fixed — privacy
 - **`dugganusa-report-hit` sent every IP and URL entity on the incident, not only DugganUSA indicators.** In 1.8.0 and every earlier version, `Select_IP_hits` and `Select_URL_hits` mapped all results of *Entities - Get IPs* and *Entities - Get URLs* into `hits` and posted them to `/api/v1/feed/hit`. That could include customer-internal addresses and full URLs with their paths and any tokens in them. The README, START-HERE and AGENTS.md said "the matched indicator value only"; that was wrong, and is corrected.
-- From 1.8.1 the playbook first runs one Log Analytics query in the customer's own workspace (its managed identity, Log Analytics Reader) against `ThreatIntelIndicators`, limited to DugganUSA indicators (Source containing `FeedSourceName`, default `DugganUSA`, or the DugganUSA STIX identity; last `IndicatorLookbackDays`, default 30). It keeps only exact matches: an IP equal to an IP indicator's value, a URL equal to a URL indicator character for character. Private, loopback, link-local, CGNAT, documentation, multicast and reserved addresses, IPv6 ULA and link-local, and public DNS resolvers (IPv4 and IPv6, compared as addresses) are dropped unconditionally, also as URL hosts (bracketed IPv6 included). What is sent is the indicator as the feed spells it. No match, or a failed query: nothing is sent.
+- From 1.9.0 the playbook first runs one Log Analytics query in the customer's own workspace (its managed identity, Log Analytics Reader) against `ThreatIntelIndicators`, limited to DugganUSA indicators (Source containing `FeedSourceName`, default `DugganUSA`, or the DugganUSA STIX identity; last `IndicatorLookbackDays`, default 30). It keeps only exact matches: an IP equal to an IP indicator's value, a URL equal to a URL indicator character for character. Private, loopback, link-local, CGNAT, documentation, multicast and reserved addresses, IPv6 ULA and link-local, and public DNS resolvers (IPv4 and IPv6, compared as addresses) are dropped unconditionally, also as URL hosts (bracketed IPv6 included). What is sent is the indicator as the feed spells it. No match, or a failed query: nothing is sent.
 - **If you deployed report-hit at 1.8.0 or earlier: redeploy it** (new required parameter `WorkspaceName`; pass `PlaybookName=DugganUSA-Report-Feed-Hit` if that is your playbook's name), or disable the Logic App. If a sent URL may have carried a token, rotate it.
 
 ### Fixed
@@ -14,7 +16,7 @@ All notable changes to the DugganUSA Microsoft Sentinel Connector are documented
 - **Wrong attribution IDs in docs.** START-HERE and the First-Look and repeating-pattern `EnableUsageAttribution` descriptions named `pid-d1e6…` for First Look and `pid-fe74…` for the repeating-pattern rule. The templates deploy `pid-644f456e-c57f-4471-ab1d-d6f590ef813c` (First Look) and `pid-85e1db46-d8f1-4a44-ac1c-da9a13e4e6dc` (repeating case pattern). The 1.8.0 entry below said adoption "is counted separately": Microsoft counts it, but does not share attribution records or counts with partners, so DugganUSA cannot see them. README and START-HERE now say so.
 
 ### Added
-- Every HTTP call a playbook makes to DugganUSA carries a `User-Agent`: `DUSA-Enrich-Incident/1.8.1` (correlate lookups) and `DUSA-Report-Hit/1.8.1` (hit reports). `DUSA-First-Look` makes no call to DugganUSA. README: new section **What we see**.
+- Every HTTP call a playbook makes to DugganUSA carries a `User-Agent`: `DUSA-Enrich-Incident/1.9.0` (correlate lookups) and `DUSA-Report-Hit/1.9.0` (hit reports). `DUSA-First-Look` makes no call to DugganUSA. README: new section **What we see**.
 
 ## [1.8.0] - 2026-12-06
 
