@@ -5,6 +5,8 @@
 > **Free API key:** <https://analytics.dugganusa.com/stix/register>. One key covers the feed, the API, the MCP servers, Edge Shield and the Checks Action. Questions: <https://docs.dugganusa.com/faq/>
 <!-- /dugganusa:unified-message -->
 
+**Start here:** [docs/START-HERE.md](docs/START-HERE.md): every Deploy to Azure template in setup order, the licence each needs, and a one-line check that it worked.
+
 **Docs:** https://docs.dugganusa.com/siem/sentinel/
 
 **AI assistants** (Copilot, Security Copilot, Claude, ChatGPT): read [AGENTS.md](AGENTS.md) and the task cards in [docs/assistant/](docs/assistant/README.md) before helping with an install.
