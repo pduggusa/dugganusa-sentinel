@@ -98,6 +98,8 @@ const A = wf.properties.definition.actions;
 const CA = A.Condition_any.actions;
 const LOOP = A.For_each_skip_check;
 const KLOOP = CA.For_each_key_skip_check;
+const P_NORM_K = expr(A.Select_normalized.inputs.select.k);
+const P_NORM_V = expr(A.Select_normalized.inputs.select.v);
 const P_SEL1 = expr(A.Select_skip_domains.inputs.select);
 const P_SEL2 = expr(A.Select_skip_trailing.inputs.select);
 const P_NONEMPTY = expr(A.Filter_skip_domains.inputs.where);
@@ -113,7 +115,9 @@ function normalized(skip) {
   const s2 = s1.map((item) => evaluate(P_SEL2, { item, body: {} }));
   return s2.filter((item) => evaluate(P_NONEMPTY, { item, body: {} }));
 }
-// For_each_skip_check, run the way Logic Apps runs it: sequentially over body('Select_values').
+// Select_normalized over the raw Select_values rows.
+const normValues = (rows) => rows.map((item) => ({ k: evaluate(P_NORM_K, { item, body: {} }), v: evaluate(P_NORM_V, { item, body: {} }) }));
+// For_each_skip_check, run the way Logic Apps runs it: sequentially over body('Select_normalized').
 function skipHits(candidates, skip) {
   const entries = normalized(skip); const hits = [];
   for (const c of candidates) {
@@ -124,7 +128,8 @@ function skipHits(candidates, skip) {
   return hits;
 }
 // Filter_values over the candidates, with SkipHits as the loop left it. Returns the values looked up.
-function lookedUp(candidates, skip) {
+function lookedUp(raw, skip) {
+  const candidates = normValues(raw);
   const variables = { SkipHits: skipHits(candidates, skip) };
   return candidates.filter((item) => evaluate(P_VALUES, { item, variables, parameters: { SkipDomains: skip }, body: {} })).map((c) => c.v);
 }
@@ -141,14 +146,18 @@ function keptKeys(keys, skip) {
 const lbl = (n, p) => Array.from({ length: n }, (_, i) => `${p}${i}`).join('.');
 const labels = (s) => s.split('.').length;
 
-test('template wiring: Select_values -> normalize -> For_each_skip_check -> Filter_values -> Condition_any', () => {
-  assert.deepEqual(A.Select_skip_domains.runAfter, { Select_values: ['Succeeded'] });
+test('template wiring: Select_values -> Select_normalized -> normalize -> For_each_skip_check -> Filter_values -> Condition_any', () => {
+  assert.deepEqual(A.Select_normalized.runAfter, { Select_values: ['Succeeded'] });
+  assert.equal(A.Select_normalized.inputs.from, "@body('Select_values')");
+  assert.deepEqual(A.Select_skip_domains.runAfter, { Select_normalized: ['Succeeded'] });
   assert.deepEqual(A.Select_skip_trailing.runAfter, { Select_skip_domains: ['Succeeded'] });
   assert.deepEqual(A.Filter_skip_domains.runAfter, { Select_skip_trailing: ['Succeeded'] });
   assert.deepEqual(A.For_each_skip_check.runAfter, { Filter_skip_domains: ['Succeeded'] });
   assert.deepEqual(A.Filter_values.runAfter, { For_each_skip_check: ['Succeeded'] });
   assert.deepEqual(A.Condition_any.runAfter, { Compose_values: ['Succeeded'] });
-  assert.equal(LOOP.foreach, "@body('Select_values')");
+  assert.equal(LOOP.foreach, "@body('Select_normalized')", 'the skip check reads the normalized values');
+  assert.equal(A.Filter_values.inputs.from, "@body('Select_normalized')", 'the lookup list is built from the same normalized values');
+  assert.equal(A.Select_kept.inputs.from, "@body('Filter_values')");
   assert.equal(LOOP.runtimeConfiguration.concurrency.repetitions, 1);
   assert.equal(LOOP.actions.Filter_skip_entry.inputs.from, "@body('Filter_skip_domains')");
   assert.equal(A.Select_skip_domains.inputs.from, "@parameters('SkipDomains')");
@@ -170,7 +179,7 @@ test('fail closed: every step from the trigger to Condition_any runs only after 
     assert.deepEqual(st, ['Succeeded'], `${cur} runs after ${prev} on ${st}`);
     seen.push(cur); cur = prev;
   }
-  for (const k of ['Init_skip_hits', 'Select_values', 'Filter_skip_domains', 'For_each_skip_check', 'Filter_values', 'Compose_values']) assert.ok(seen.includes(k), `${k} is on the path to Condition_any`);
+  for (const k of ['Init_skip_hits', 'Select_values', 'Select_normalized', 'Filter_skip_domains', 'For_each_skip_check', 'Filter_values', 'Compose_values']) assert.ok(seen.includes(k), `${k} is on the path to Condition_any`);
   assert.equal(cur, 'Init_rows');
   assert.deepEqual(A.Comment_filter_failed.runAfter, { Compose_values: ['Failed', 'Skipped', 'TimedOut'] });
   assert.match(A.Comment_filter_failed.inputs.body.message, /nothing looked up/);
@@ -256,9 +265,19 @@ test('a mixed batch: only matching domains withheld; IPs and hashes are never co
     { k: 'ip', v: '203.0.113.9' }, { k: 'domain', v: 'github.com' }, { k: 'hash', v: H }, { k: 'ip', v: '10.1.2.3' },
   ];
   const S = ['internal.contoso.com', '*.Contoso.co.uk.'];
-  assert.deepEqual(skipHits(cands, S), ['a.internal.contoso.com', 'shop.contoso.co.uk']);
+  assert.deepEqual(skipHits(normValues(cands), S), ['a.internal.contoso.com', 'shop.contoso.co.uk']);
   assert.deepEqual(lookedUp(cands, S), ['contoso.com', '203.0.113.9', 'github.com', H], 'private IP still dropped by the existing rules');
   assert.ok(lookedUp([{ k: 'ip', v: '93.184.216.34' }], ['216.34']).length === 1, 'an IP is not matched against a SkipDomains entry');
+});
+
+test('values are normalized like entries: trailing dot, uppercase, spaces cannot slip past SkipDomains', () => {
+  const S = ['internal.contoso.com'];
+  for (const v of ['vpn.internal.contoso.com.', 'VPN.Internal.Contoso.COM.', '  vpn.internal.contoso.com  ', ' VPN.internal.contoso.com. ', 'internal.contoso.com.'])
+    assert.ok(withheld(v, S), JSON.stringify(v));
+  // What is looked up is the normalized value, and a non-matching name still goes out.
+  assert.deepEqual(lookedUp([{ k: 'domain', v: ' GitHub.com. ' }], S), ['github.com']);
+  assert.deepEqual(lookedUp([{ k: 'ip', v: ' 203.0.113.9 ' }], S), ['203.0.113.9']);
+  assert.ok(withheld('.', []), 'a lone dot is empty after normalizing and dropped');
 });
 
 test('the existing built-in rules still hold (.local, .corp, reverse DNS, no dot)', () => {
@@ -272,6 +291,8 @@ test('DUSA-dom: group keys follow the same rule; other keys are untouched', () =
   assert.deepEqual(keptKeys(keys, ['contoso.co.uk', '.Internal.Contoso.com']),
     ['DUSA-dom:notcontoso.co.uk', 'DUSA-dom:contoso.com', 'DUSA-net:203.0.113.0/24', 'DUSA-fam:contoso.co.uk']);
   assert.deepEqual(keptKeys(['DUSA-dom:contoso.com'], []), ['DUSA-dom:contoso.com']);
+  assert.deepEqual(keptKeys(['DUSA-dom:vpn.internal.contoso.com.', 'DUSA-dom:Shop.Contoso.CO.UK.', 'DUSA-dom: contoso.co.uk '], ['internal.contoso.com', 'contoso.co.uk']), [],
+    'trailing-dot, uppercase and space-padded DUSA-dom: keys are covered');
 });
 
 test('CONTROL: the 1.9.0 clause leaks 3-label and ccTLD subdomains (so this test can see the bug)', () => {
