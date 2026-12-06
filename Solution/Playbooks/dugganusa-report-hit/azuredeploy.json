@@ -33,6 +33,13 @@
       "metadata": {
         "description": "Optional. If given, the deployment writes it to the vault as SecretName. Leave empty if the secret already exists."
       }
+    },
+    "EnableUsageAttribution": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "true (default): include Microsoft's partner usage attribution, an empty deployment named pid-cd5571d9-8c49-4560-9f4c-96f828b13966 that tells Microsoft these resources came from a DugganUSA template. It deploys nothing and sends DugganUSA none of your data. false: leave it out."
+      }
     }
   },
   "variables": {
@@ -296,6 +303,20 @@
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')]",
         "principalId": "[reference(resourceId('Microsoft.Logic/workflows', parameters('PlaybookName')), '2019-05-01', 'full').identity.principalId]",
         "principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "condition": "[parameters('EnableUsageAttribution')]",
+      "apiVersion": "2020-06-01",
+      "name": "pid-cd5571d9-8c49-4560-9f4c-96f828b13966",
+      "type": "Microsoft.Resources/deployments",
+      "properties": {
+        "mode": "Incremental",
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "resources": []
+        }
       }
     }
   ],

@@ -37,6 +37,12 @@ az deployment group create \
   --parameters workspaceName=YOUR_WORKSPACE
 ```
 
+## Microsoft partner usage attribution
+
+These templates include Microsoft's partner usage attribution: it tells Microsoft that resources were deployed from a DugganUSA template, so Microsoft can credit us. We do not receive your usage data. It is one empty deployment in your resource group named `pid-<GUID>`; it creates nothing and costs nothing. To turn it off, deploy with `EnableUsageAttribution=false` (every template has the parameter), or delete the `pid-...` deployment from the template before you deploy.
+
+Microsoft's notice, as Microsoft words it: "When you deploy this template, Microsoft can identify the installation of DugganUSA LLC software with the deployed Azure resources. Microsoft can correlate these resources used to support the software. Microsoft collects this information to provide the best experiences with their products and to operate their business. The data is collected and governed by Microsoft's privacy policies, located at https://www.microsoft.com/trustcenter." ([Microsoft Learn: Azure customer usage attribution](https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-partner-customer-usage-attribution))
+
 ## Microsoft Sentinel Content hub
 
 A Content hub solution, **DugganUSA Threat Intelligence** (community-supported), has been submitted to Microsoft as [Azure/Azure-Sentinel PR #15880](https://github.com/Azure/Azure-Sentinel/pull/15880) and is waiting for review. It adds a connector page that deploys this same template, 5 analytic rules, 8 hunting queries and a workbook. Until it is listed, use the Deploy to Azure button above.

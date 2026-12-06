@@ -101,6 +101,13 @@
       "metadata": {
         "description": "Optional. Object ID of the \"Azure Security Insights\" service principal in your tenant (Microsoft Sentinel's own account for running playbooks). With GrantResponderRole=true and this set, the deployment gives it Microsoft Sentinel Automation Contributor on this resource group, so the automation rule can run the playbook. Find it: az ad sp list --display-name \"Azure Security Insights\" --query \"[].id\" -o tsv. Leave empty to grant it in the portal (Automation > Manage playbook permissions)."
       }
+    },
+    "EnableUsageAttribution": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "true (default): include Microsoft's partner usage attribution, an empty deployment named pid-d1e6d6eb-ee9a-44ea-89c7-e438b9afb7f7 that tells Microsoft these resources came from a DugganUSA template. It deploys nothing and sends DugganUSA none of your data. false: leave it out."
+      }
     }
   },
   "resources": [
@@ -683,6 +690,20 @@
             }
           }
         ]
+      }
+    },
+    {
+      "condition": "[parameters('EnableUsageAttribution')]",
+      "apiVersion": "2020-06-01",
+      "name": "pid-d1e6d6eb-ee9a-44ea-89c7-e438b9afb7f7",
+      "type": "Microsoft.Resources/deployments",
+      "properties": {
+        "mode": "Incremental",
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "resources": []
+        }
       }
     }
   ],

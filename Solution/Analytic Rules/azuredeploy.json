@@ -12,6 +12,13 @@
       "metadata": {
         "description": "Log Analytics workspace with Microsoft Sentinel and the DugganUSA TAXII connector."
       }
+    },
+    "EnableUsageAttribution": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "true (default): include Microsoft's partner usage attribution, an empty deployment named pid-fe74c0da-cee3-4600-93fe-5a5423e61145 that tells Microsoft these resources came from a DugganUSA template. It deploys nothing and sends DugganUSA none of your data. false: leave it out."
+      }
     }
   },
   "variables": {
@@ -278,6 +285,20 @@
             "value": "CredentialAccess"
           }
         ]
+      }
+    },
+    {
+      "condition": "[parameters('EnableUsageAttribution')]",
+      "apiVersion": "2020-06-01",
+      "name": "pid-fe74c0da-cee3-4600-93fe-5a5423e61145",
+      "type": "Microsoft.Resources/deployments",
+      "properties": {
+        "mode": "Incremental",
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "resources": []
+        }
       }
     }
   ],

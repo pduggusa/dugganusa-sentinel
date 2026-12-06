@@ -46,6 +46,13 @@
       "metadata": {
         "description": "Name of the TAXII connection, shown as the Source of the indicators. Letters, digits, - and _ only. Default DUSA-DugganUSA (a search for DUSA finds it). Before 1.7.0 it was DugganUSA: pass that to keep your existing Source name. Keep DugganUSA in the name: the hunting queries match it."
       }
+    },
+    "EnableUsageAttribution": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "true (default): include Microsoft's partner usage attribution, an empty deployment named pid-af386035-690a-49e2-a5d4-82c4527ccd16 that tells Microsoft these resources came from a DugganUSA template. It deploys nothing and sends DugganUSA none of your data. false: leave it out."
+      }
     }
   },
   "variables": {
@@ -138,6 +145,20 @@
             "value": "CommandAndControl"
           }
         ]
+      }
+    },
+    {
+      "condition": "[parameters('EnableUsageAttribution')]",
+      "apiVersion": "2020-06-01",
+      "name": "pid-af386035-690a-49e2-a5d4-82c4527ccd16",
+      "type": "Microsoft.Resources/deployments",
+      "properties": {
+        "mode": "Incremental",
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "resources": []
+        }
       }
     }
   ],
