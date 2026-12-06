@@ -12,7 +12,7 @@
 | Symptom | Meaning | Fix |
 |---|---|---|
 | HTTP **401** in connector status or a test | Key mistyped, revoked or empty | Test the key (below). Delete the DugganUSA entry on the **Threat Intelligence - TAXII** connector page, deploy again; the human retypes the key |
-| HTTP **429** | Daily quota used up. On a free key almost always hourly polling, or another tool sharing the key | Redeploy with **OnceADay** (delete the existing entry first), give the other tool its own key, or move to Pro. Resets daily. Not a broken key |
+| HTTP **429** | A daily allowance is used up: 24 polls of the collection (another tool polling it with the same key, or retries), or the key's queries. The body names which |  Redeploy with **OnceADay** (delete the existing entry first), give the other tool its own key, or move to Pro. Resets daily. Not a broken key |
 | `There are two connectors with different names and the same kind and context ID.` | A DugganUSA connection already exists | Already connected; nothing changed. To change key or polling, delete the existing entry first, then deploy |
 | **Zero rows** after 24 hours | First poll did not complete, or the query filters the wrong thing | Widen to 7 days; filter on `created_by_ref` (card 02); test the key; check the legacy `ThreatIntelligenceIndicator` table (older workspaces may still write there) |
 | Indicators stopped after some days | Key or quota changed | Feed health for the last write, then 401/429 above |

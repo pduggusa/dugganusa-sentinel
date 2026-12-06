@@ -7,7 +7,7 @@ Short cards an AI assistant (GitHub Copilot, Microsoft 365 Copilot, Security Cop
 | [01-connect-the-feed.md](01-connect-the-feed.md) | Connect the TAXII feed with Deploy to Azure (and what to do about the Content hub) |
 | [02-verify-indicators-arriving.md](02-verify-indicators-arriving.md) | Prove indicators are arriving and polling has not stopped |
 | [03-tune-the-confidence-threshold.md](03-tune-the-confidence-threshold.md) | Choose the confidence floor (default 80, capped 95) |
-| [04-deploy-the-enrich-playbook.md](04-deploy-the-enrich-playbook.md) | Comment and tag every new incident (Pro key, Key Vault) |
+| [04-deploy-the-enrich-playbook.md](04-deploy-the-enrich-playbook.md) | Comment and tag every new incident (any key; Pro fills every column; Key Vault) |
 | [05-hunt-in-defender-xdr.md](05-hunt-in-defender-xdr.md) | Advanced hunting and custom detections on devices and mail |
 | [06-msp-many-tenants.md](06-msp-many-tenants.md) | MSPs: one Enterprise subscription, one connection per client workspace |
 | [07-troubleshooting.md](07-troubleshooting.md) | 401, 429, duplicate connector, zero rows |

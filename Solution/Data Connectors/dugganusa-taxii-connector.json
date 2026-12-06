@@ -30,7 +30,7 @@
         "OnceAnHour"
       ],
       "metadata": {
-        "description": "OnceADay fits the free tier (10 queries a day). Choose OnceAnHour with a paid key."
+        "description": "Both fit any key, Free included: each poll is one of 24 feed pulls a day for the collection, separate from the key's daily queries. OnceADay leaves the most headroom."
       }
     },
     "importFrom": {

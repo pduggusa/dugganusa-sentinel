@@ -39,15 +39,20 @@ days. New workspaces get a 31-day trial of up to 10 GB a day.
 
 ## Your DugganUSA tier
 
-| Path | Free key (10 queries a day) | Pro |
+Feed pulls are their own allowance (from 2026-12-06): every key, Free included, gets **24 pulls a day per TAXII
+collection or CSV file**, separate from its queries (Free 10 a day, Pro 2,000). A TAXII poll is one pull (its later
+pages are free); each CSV file a sync downloads is one pull of that file. Live numbers:
+[/api/v1/billing/prices](https://analytics.dugganusa.com/api/v1/billing/prices).
+
+| Path | Free key | Pro |
 |---|---|---|
-| TAXII connector (Path A) | Works with polling set to once a day; the first import completes over several days | Hourly polling, full feed |
-| Hunting queries and custom detections | No extra queries: they read what the connector imported | same |
-| MDE custom indicator sync (Path B) | Works: 4 queries per run, run it once a day | Run it more often |
-| Exchange TABL sync (Path C) | Works: 3 queries per run, run it once a day | Run it more often |
-| B and C on one key | Works: 7 of the 10 daily queries | Fine |
+| TAXII connector (Path A) | Works, once a day or once an hour; the first import completes over several days | Hourly polling, full feed |
+| Hunting queries and custom detections | Nothing extra: they read what the connector imported | same |
+| MDE custom indicator sync (Path B) | Works: 4 CSV files per run, up to hourly | Past 24 a file, a pull uses a query |
+| Exchange TABL sync (Path C) | Works: 3 CSV files per run, up to hourly | same |
+| B and C on one key | They share the domains, URLs and hashes files: run each every 2 hours at most, or use two keys | Fine |
 | Hit reporting (optional, below) | Works: one report per run | same |
-| Both A and B on one key | Not enough on Free: use two keys or Pro | Fine |
+| A with B or C on one key | Works: TAXII and the CSV files are separate allowances | Fine |
 
 Register at [analytics.dugganusa.com/stix/register](https://analytics.dugganusa.com/stix/register). Plans:
 [analytics.dugganusa.com/pricing](https://analytics.dugganusa.com/pricing).
@@ -148,6 +153,12 @@ no Sentinel, no Defender for Endpoint, no Defender for Office 365. Mail carrying
 as high confidence phishing; an attachment with a blocked SHA-256 is quarantined as malware (Learn, Tenant
 Allow/Block List pages). It runs in your tenant under PowerShell 7, because Microsoft manages this list only
 through Exchange Online PowerShell (it is not in Microsoft Graph).
+
+**What it pulls.** Three CSV files (domains, URLs, hashes), one feed pull each. If you build your own mail sync
+on the STIX 2.1 bundle (`/api/v1/stix-feed`) instead, add `types=url,domain-name,file,email-addr`: the server then
+leaves out the IP, network-traffic and certificate indicators mail cannot use, before it builds the response (in a
+7-day bundle at confidence 80, about 2,500 of about 29,000 indicators). Keep your
+own type check too; an older server ignores the parameter.
 
 **What it picks.** Our domains, URLs and SHA-256 file hashes at confidence 80 or higher (`-MinConfidence`),
 highest confidence first, then most recent. Domains become URL entries: Microsoft's URL entry `evil.example`

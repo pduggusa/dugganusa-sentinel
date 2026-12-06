@@ -22,7 +22,7 @@
 
 1. The human opens this link while signed in to the Azure portal: [Deploy to Azure](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FData%2520Connectors%2Fdugganusa-taxii-connector.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FData%2520Connectors%2FcreateUiDefinition.json)
 2. At **Do you trust the authors' code?** choose **Yes, I trust the authors** (it lets the form list workspaces).
-3. **Basics** tab: Subscription; Resource group = the workspace's existing group; **Microsoft Sentinel workspace** = pick from the list; **DugganUSA API key** = the human types it into the masked field; **How often to poll** = **Once a day (free key)**, or **Once an hour (paid key)** only on Pro or Enterprise.
+3. **Basics** tab: Subscription; Resource group = the workspace's existing group; **Microsoft Sentinel workspace** = pick from the list; **DugganUSA API key** = the human types it into the masked field; **How often to poll** = **Once a day** (most headroom) or **Once an hour**. Both fit any key, Free included: each poll is one of 24 feed pulls a day for the collection, separate from the key's queries. Pick once a day if another tool polls the same collection with the same key.
 4. **Review + create**, wait for **Validation Passed**, **Create**. Under a minute.
 
 CLI alternative (the key is a `securestring`, so the CLI prompts for it; never pass it on the command line):

@@ -23,7 +23,7 @@ Your Sentinel workspace keeps its data. The connector pulls the DugganUSA Feed o
 
 You need a workspace with Microsoft Sentinel enabled and a DugganUSA API key ([free](https://analytics.dugganusa.com/stix/register)). Pick the workspace's resource group, pick the workspace from the list, paste the key. That's it. The deployment creates:
 
-- the **Threat intelligence - TAXII** connector for our feed, polling **once a day** and importing the **last 7 days** by default, which fits the free tier (choose hourly with a paid key);
+- the **Threat intelligence - TAXII** connector for our feed, polling **once a day** and importing the **last 7 days** by default (hourly also fits a free key: each poll is one of 24 feed pulls a day for the collection, separate from your queries);
 - three hunting queries under **Hunting**: *What arrived (feed health)*, *IOC match (firewall and proxy logs)* and *New C2 in the last 6 hours*.
 
 After the first poll, open **Hunting** and run **DugganUSA - What arrived (feed health)**. It counts indicators by type with their newest arrival and highest confidence (never above 95).
@@ -77,7 +77,7 @@ All three paths are in this repo: Path A in `Solution/`, Paths B (Defender for E
 ## What It Does
 
 - Connects Sentinel to the DugganUSA TAXII 2.1 endpoint (friendly name `DugganUSA`)
-- Polls once a day (default, fits the free tier) or once an hour (paid key); those are the two values the template accepts
+- Polls once a day (default) or once an hour; those are the two values the template accepts. Both fit a free key: every key gets 24 feed pulls a day per collection, separate from its daily queries
 - Populates the `ThreatIntelIndicators` table (Sentinel's current threat-intelligence table). Indicators carry `ValidUntil` and expire on their own: IPs and URLs 30 days, domains 60, file hashes 120, re-sent while they stay listed
 - Microsoft's built-in TI-map analytic rules can use them; filter on `Confidence` for your threshold
 - Installs three hunting queries (below)
@@ -129,9 +129,9 @@ Not installed by the template: `dugganusa-tor-relay-match.kql` matches connectio
 
 [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FPlaybooks%2Fdugganusa-enrich-incident%2Fazuredeploy.json)
 
-Before you click: put your DugganUSA Pro key in a Key Vault (Azure RBAC permission model) in the resource group you will deploy to. In the form, pick that resource group, type the vault's name, and leave the DugganUSAKey field empty. Then attach the playbook with an automation rule (below). Plain-words walkthrough: https://docs.dugganusa.com/siem/enrich-incidents/
+Before you click: put your DugganUSA key in a Key Vault (Azure RBAC permission model) in the resource group you will deploy to. In the form, pick that resource group, type the vault's name, and leave the DugganUSAKey field empty. Then attach the playbook with an automation rule (below). Plain-words walkthrough: https://docs.dugganusa.com/siem/enrich-incidents/
 
-Modes: `comment-only`, `tag-only` (default), `tag-and-raise`. The lookup needs a **Pro** key: `correlate` answers a Free key with 403, and every row would read `unknown`.
+Modes: `comment-only`, `tag-only` (default), `tag-and-raise`. A **Free** key gets the verdict for up to 25 lookups a day (the other columns stay blank); a **Pro** key fills every column, including *What it did* (what an IP did at our edge) and *Tooling* (whether its requests match a public tool or exploit repository; shared recon paths never count as a match).
 
 The playbook reads your key from **your own Key Vault** with its managed identity, so the key is never in the workflow definition or its run history. Use a vault in the same resource group with **Azure RBAC** enabled. The template grants the playbook **Key Vault Secrets User** on it. Pass `DugganUSAKey` once to have the deployment write the secret, or leave it out if `SecretName` already exists.
 
@@ -189,7 +189,7 @@ As of 1.6.1 the key is read from your Key Vault (`KeyVaultName`, `SecretName`) w
 
 ## Free API Key
 
-A registered key is required — the feed rejects anonymous requests. Register a free key (10 queries/day; [pricing](https://analytics.dugganusa.com/pricing)) at [analytics.dugganusa.com/stix/register](https://analytics.dugganusa.com/stix/register).
+A registered key is required — the feed rejects anonymous requests. Register a free key (10 queries a day, 25 enrichment lookups a day, and 24 feed pulls a day per TAXII collection or CSV file; [pricing](https://analytics.dugganusa.com/pricing)) at [analytics.dugganusa.com/stix/register](https://analytics.dugganusa.com/stix/register).
 
 ## Part of the DugganUSA Ecosystem
 

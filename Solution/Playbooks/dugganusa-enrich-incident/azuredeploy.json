@@ -3,7 +3,7 @@
   "contentVersion": "1.0.0.0",
   "metadata": {
     "title": "DUSA - Enrich Incident (DugganUSA for Microsoft Defender)",
-    "description": "Microsoft Sentinel playbook. On a new incident it looks up each IP, URL, file hash and DNS-domain entity in the DugganUSA indicator graph and writes one comment: verdict (observed, curated, feed, reference-only, block-coverage, adjacent-only, not-held, unknown), confidence, family or actor, source lanes, same-/24 or same-domain neighbors, and first/last seen. It tags the incident DUSA:<verdict>. In tag-and-raise mode it raises severity to High only when an indicator is DugganUSA observed or curated at or above the confidence floor; it never lowers severity and never closes an incident. A failed lookup is written as unknown, never as clean. Sends only indicator values: public IPs, file hashes, and domain names (the host of a URL, never its path or query). Private and internal addresses and names, and any domain listed in SkipDomains, are never sent. Accounts, hosts and mailboxes are never read. The key lives in your Key Vault and is read with the playbook's managed identity; it is never in the workflow definition or run history. Requires a DugganUSA Pro key (correlate).",
+    "description": "Microsoft Sentinel playbook. On a new incident it looks up each IP, URL, file hash and DNS-domain entity in the DugganUSA indicator graph and writes one comment: verdict (observed, curated, feed, reference-only, block-coverage, adjacent-only, not-held, unknown), confidence, family or actor, source lanes, same-/24 or same-domain neighbors, first/last seen, what an IP did at DugganUSA's edge, and which public tool or exploit repository its requests match (if any). It tags the incident DUSA:<verdict>. In tag-and-raise mode it raises severity to High only when an indicator is DugganUSA observed or curated at or above the confidence floor; it never lowers severity and never closes an incident. A failed lookup is written as unknown, never as clean. Sends only indicator values: public IPs, file hashes, and domain names (the host of a URL, never its path or query). Private and internal addresses and names, and any domain listed in SkipDomains, are never sent. Accounts, hosts and mailboxes are never read. The key lives in your Key Vault and is read with the playbook's managed identity; it is never in the workflow definition or run history. Requires a DugganUSA Pro key (correlate).",
     "author": "DugganUSA LLC",
     "support": {
       "tier": "Partner",
@@ -28,14 +28,14 @@
       "type": "string",
       "defaultValue": "dugganusa-api-key",
       "metadata": {
-        "description": "Name of the Key Vault secret that holds your DugganUSA Pro key. Keep the default unless your secret has another name."
+        "description": "Name of the Key Vault secret that holds your DugganUSA key. Keep the default unless your secret has another name."
       }
     },
     "DugganUSAKey": {
       "type": "securestring",
       "defaultValue": "",
       "metadata": {
-        "description": "Optional. Leave empty if the secret is already in your Key Vault (recommended). If you paste a key here, the deployment writes it to the vault as SecretName. Needs a Pro key: with a Free key every lookup is refused and every row reads unknown."
+        "description": "Optional. Leave empty if the secret is already in your Key Vault (recommended). If you paste a key here, the deployment writes it to the vault as SecretName. A Free key gets the verdict for up to 25 lookups a day (the other columns stay blank); a Pro key fills every column."
       }
     },
     "Mode": {
@@ -317,7 +317,7 @@
                       },
                       "inputs": {
                         "method": "GET",
-                        "uri": "@{parameters('ApiBase')}/api/v1/search/correlate?q=@{encodeUriComponent(item())}",
+                        "uri": "@{parameters('ApiBase')}/api/v1/search/correlate?q=@{encodeUriComponent(item())}&behavior=1",
                         "headers": {
                           "Authorization": "@{concat('Bearer ', body('Get_DugganUSA_key')?['value'])}",
                           "Accept": "application/json"
@@ -341,7 +341,7 @@
                       "inputs": {
                         "value": "@item()",
                         "http": "@coalesce(outputs('DUSA_correlate')?['statusCode'], 0)",
-                        "verdict": "@if(not(equals(coalesce(outputs('DUSA_correlate')?['statusCode'], 0), 200)), 'unknown', if(equals(body('DUSA_correlate')?['data']?['incomplete'], true), 'unknown', if(equals(body('DUSA_correlate')?['data']?['held'], true), coalesce(body('DUSA_correlate')?['data']?['held_basis'], 'held'), if(equals(body('DUSA_correlate')?['data']?['block_coverage'], true), 'block-coverage', if(equals(body('DUSA_correlate')?['data']?['strength'], 'adjacent-only'), 'adjacent-only', 'not-held')))))",
+                        "verdict": "@if(not(equals(coalesce(outputs('DUSA_correlate')?['statusCode'], 0), 200)), 'unknown', if(equals(body('DUSA_correlate')?['data']?['incomplete'], true), 'unknown', if(equals(body('DUSA_correlate')?['data']?['held'], true), coalesce(body('DUSA_correlate')?['data']?['held_basis'], 'held'), if(or(equals(body('DUSA_correlate')?['data']?['block_coverage'], true), equals(body('DUSA_correlate')?['data']?['verdict'], 'block-coverage')), 'block-coverage', if(equals(body('DUSA_correlate')?['data']?['strength'], 'adjacent-only'), 'adjacent-only', 'not-held')))))",
                         "strength": "@coalesce(body('DUSA_correlate')?['data']?['strength'], '')",
                         "confidence": "@coalesce(body('DUSA_correlate')?['data']?['node']?['max_confidence'], 0)",
                         "family": "@coalesce(body('DUSA_correlate')?['data']?['node']?['malware_family'], '')",
@@ -350,7 +350,9 @@
                         "first_seen": "@coalesce(body('DUSA_correlate')?['data']?['node']?['first_seen'], '')",
                         "last_seen": "@coalesce(body('DUSA_correlate')?['data']?['node']?['last_seen'], '')",
                         "neighbors": "@if(equals(body('DUSA_correlate')?['data']?['neighbors']?['truncated'], true), '200+', string(coalesce(body('DUSA_correlate')?['data']?['neighbors']?['count'], 0)))",
-                        "neighbor_basis": "@coalesce(body('DUSA_correlate')?['data']?['neighbors']?['key'], '')"
+                        "neighbor_basis": "@coalesce(body('DUSA_correlate')?['data']?['neighbors']?['key'], '')",
+                        "what_it_did": "@coalesce(body('DUSA_correlate')?['data']?['behavior_summary'], '')",
+                        "tooling": "@coalesce(body('DUSA_correlate')?['data']?['tooling_summary'], '')"
                       }
                     },
                     "Append_row": {
@@ -374,7 +376,7 @@
                       },
                       "inputs": {
                         "name": "Lines",
-                        "value": "@{concat('<tr><td><code>', replace(replace(replace(replace(string(outputs('DUSA_row')?['value']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'), '</code></td><td><b>', outputs('DUSA_row')?['verdict'], '</b></td><td>', if(greater(outputs('DUSA_row')?['confidence'], 0), string(outputs('DUSA_row')?['confidence']), ''), '</td><td>', replace(replace(replace(replace(string(outputs('DUSA_row')?['family']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'), if(empty(outputs('DUSA_row')?['actor']), '', concat(' / ', replace(replace(replace(replace(string(outputs('DUSA_row')?['actor']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'))), '</td><td>', replace(replace(replace(replace(string(outputs('DUSA_row')?['lanes']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'), '</td><td>', if(equals(outputs('DUSA_row')?['neighbors'], '0'), '', concat(outputs('DUSA_row')?['neighbors'], ' in ', replace(replace(replace(replace(string(outputs('DUSA_row')?['neighbor_basis']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'))), '</td><td>', if(empty(outputs('DUSA_row')?['first_seen']), '', concat(substring(outputs('DUSA_row')?['first_seen'], 0, 10), ' to ', substring(outputs('DUSA_row')?['last_seen'], 0, 10))), if(equals(outputs('DUSA_row')?['verdict'], 'unknown'), concat(' (HTTP ', string(outputs('DUSA_row')?['http']), ')'), ''), '</td></tr>')}"
+                        "value": "@{concat('<tr><td><code>', replace(replace(replace(replace(string(outputs('DUSA_row')?['value']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'), '</code></td><td><b>', outputs('DUSA_row')?['verdict'], '</b></td><td>', if(greater(outputs('DUSA_row')?['confidence'], 0), string(outputs('DUSA_row')?['confidence']), ''), '</td><td>', replace(replace(replace(replace(string(outputs('DUSA_row')?['family']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'), if(empty(outputs('DUSA_row')?['actor']), '', concat(' / ', replace(replace(replace(replace(string(outputs('DUSA_row')?['actor']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'))), '</td><td>', replace(replace(replace(replace(string(outputs('DUSA_row')?['lanes']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'), '</td><td>', if(equals(outputs('DUSA_row')?['neighbors'], '0'), '', concat(outputs('DUSA_row')?['neighbors'], ' in ', replace(replace(replace(replace(string(outputs('DUSA_row')?['neighbor_basis']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'))), '</td><td>', replace(replace(replace(replace(string(outputs('DUSA_row')?['what_it_did']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'), '</td><td>', replace(replace(replace(replace(string(outputs('DUSA_row')?['tooling']),'&','&amp;'),'<','&lt;'),'>','&gt;'),'\"','&quot;'), '</td><td>', if(empty(outputs('DUSA_row')?['first_seen']), '', concat(substring(outputs('DUSA_row')?['first_seen'], 0, 10), ' to ', substring(outputs('DUSA_row')?['last_seen'], 0, 10))), if(equals(outputs('DUSA_row')?['verdict'], 'unknown'), concat(' (HTTP ', string(outputs('DUSA_row')?['http']), ')'), ''), '</td></tr>')}"
                       }
                     }
                   }
@@ -436,7 +438,7 @@
                     "path": "/Incidents/Comment",
                     "body": {
                       "incidentArmId": "@triggerBody()?['object']?['id']",
-                      "message": "<p><b>DUSA enrichment</b> (DugganUSA for Microsoft Defender), @{length(variables('Rows'))} indicator(s), @{utcNow()}</p><table><tr><th>Indicator</th><th>Verdict</th><th>Confidence</th><th>Family / actor</th><th>Lanes</th><th>Neighbors</th><th>Seen</th></tr>@{variables('Lines')}</table><p><small><b>Verdicts:</b> observed = seen by DugganUSA sensors; curated = DugganUSA research; feed = a public list we redistribute, named at its source; reference-only = named in public proof-of-concept code or vendor research, not a detection; block-coverage = a range we carry covers it, no exact record; adjacent-only = not held, but its /24 or registrable domain is; not-held = no record; <b>unknown = the lookup failed or was incomplete. It is NOT clean.</b> Confidence is 0 to 95 by design. Lookups use your DugganUSA key against /api/v1/search/correlate (Pro). Detail: https://docs.dugganusa.com/siem/sentinel/</small></p>"
+                      "message": "<p><b>DUSA enrichment</b> (DugganUSA for Microsoft Defender), @{length(variables('Rows'))} indicator(s), @{utcNow()}</p><table><tr><th>Indicator</th><th>Verdict</th><th>Confidence</th><th>Family / actor</th><th>Lanes</th><th>Neighbors</th><th>What it did</th><th>Tooling</th><th>Seen</th></tr>@{variables('Lines')}</table><p><small><b>Verdicts:</b> observed = seen by DugganUSA sensors; curated = DugganUSA research; feed = a public list we redistribute, named at its source; reference-only = named in public proof-of-concept code or vendor research, not a detection; block-coverage = a range we carry covers it, no exact record; adjacent-only = not held, but its /24 or registrable domain is; not-held = no record; <b>unknown = the lookup failed or was incomplete. It is NOT clean.</b> What it did = what the address did at DugganUSA's edge (canary and block counts, paths, user agents, time range). Tooling = whether its requests match the fingerprint of a public tool or exploit repository; a shared-recon path never counts as a match, so &quot;No repo match&quot; is the common answer. Both are blank for domains, hashes, older servers and Free keys. Confidence is 0 to 95 by design. Lookups use your DugganUSA key against /api/v1/search/correlate (Free: verdict only, 25 a day; Pro: every column). Detail: https://docs.dugganusa.com/siem/sentinel/</small></p>"
                     }
                   }
                 },

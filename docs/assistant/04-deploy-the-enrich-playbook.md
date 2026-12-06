@@ -1,10 +1,10 @@
 # 04. Deploy the enrich playbook (DUSA-Enrich-Incident)
 
-**Goal:** every new incident gets one comment (a row per IP, domain, URL host and file hash: verdict, confidence, family or actor, lanes, neighbors, first and last seen) and `DUSA:<verdict>` tags. It never lowers severity and never closes an incident. Full guide: https://docs.dugganusa.com/siem/enrich-incidents/
+**Goal:** every new incident gets one comment (a row per IP, domain, URL host and file hash: verdict, confidence, family or actor, lanes, neighbors, what an IP did at our edge, which public tool or exploit repository its requests match, first and last seen) and `DUSA:<verdict>` tags. It never lowers severity and never closes an incident. Full guide: https://docs.dugganusa.com/siem/enrich-incidents/
 
 ## Before you start (checks)
 
-- **A Pro key.** The lookup is not open to Free keys: with a Free key every row reads `unknown`.
+- **Any key works; Pro fills every column.** A Free key gets the verdict (`observed`, `curated`, `not-held` and the rest) for up to **25 lookups a day**, separate from its 10 queries; confidence, family, neighbors, *What it did* and *Tooling* stay blank. Pro gets every column, 2,000 lookups a day.
 - **Owner, or Contributor plus User Access Administrator,** on the Sentinel resource group (the template grants the playbook two roles). Without it: deploy with `GrantResponderRole=false` and have an admin grant **Microsoft Sentinel Responder** to the playbook by hand.
 - **A Key Vault in the same resource group, permission model Azure role-based access control** (**Settings > Access configuration**).
 - Run the readiness check with `-KeyVaultName <vault>` ([card 01](01-connect-the-feed.md)): check 4 says whether the human can deploy the playbook; check 7 confirms the vault and a secret named `dugganusa-api-key` (it never reads the value).
@@ -30,5 +30,7 @@ Azure portal **Logic apps > DUSA-Enrich-Incident > Run history**:
 | No runs | Rule disabled, wrong trigger, or conditions filter it out |
 | Failed reading the key | Vault not on Azure RBAC, or secret name differs from **Secret Name** |
 | Failed at comment or tag | Playbook lacks **Microsoft Sentinel Responder** on the resource group |
-| Every row `unknown` | Not a Pro key, wrong key, or out of queries today. `unknown` is never clean |
+| Every row `unknown` | Wrong key, or today's lookups are used up (Free 25, Pro 2,000; HTTP 429 in the row). `unknown` is never clean |
+| Verdicts but blank columns | A Free key: it gets the verdict only. Normal |
+| *What it did* and *Tooling* blank on an IP | Our edge has not seen that address, or the server predates them. Domains and hashes never have them |
 | Succeeded, no comment | No public indicator left after the private-address and `SkipDomains` filters. Normal |

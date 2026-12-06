@@ -71,7 +71,7 @@
           "password": "DugganUSA API key",
           "confirmPassword": "Confirm API key"
         },
-        "toolTip": "Your DugganUSA API key. A free key works with the once-a-day schedule.",
+        "toolTip": "Your DugganUSA API key. A free key works with either schedule.",
         "options": {
           "hideConfirmation": true
         },
@@ -96,17 +96,17 @@
         "name": "pollingFrequency",
         "type": "Microsoft.Common.DropDown",
         "label": "How often to poll",
-        "defaultValue": "Once a day (free key)",
-        "toolTip": "Once a day fits the free tier. Choose once an hour with a paid key.",
+        "defaultValue": "Once a day",
+        "toolTip": "Both fit any key, Free included: each poll is one of 24 feed pulls a day for the collection, separate from your daily queries. Once a day leaves the most headroom.",
         "constraints": {
           "required": true,
           "allowedValues": [
             {
-              "label": "Once a day (free key)",
+              "label": "Once a day",
               "value": "OnceADay"
             },
             {
-              "label": "Once an hour (paid key)",
+              "label": "Once an hour",
               "value": "OnceAnHour"
             }
           ]
