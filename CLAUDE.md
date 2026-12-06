@@ -9,6 +9,9 @@ Rules and install paths for assistants helping a customer: `AGENTS.md` and `docs
 - `Solution/Data Connectors/dugganusa-taxii-connector.json` - ARM template for the TAXII connector.
 - `Solution/Hunting Queries/` - `dugganusa-ioc-match.kql`, `dugganusa-new-c2.kql`, `dugganusa-tor-relay-match.kql`.
 - `Solution/Playbooks/dugganusa-report-hit/azuredeploy.json` - Logic App that posts matched indicators.
+- `Solution/Playbooks/dugganusa-enrich-incident/azuredeploy.json` - enrich playbook: correlate lookups, tags, group labels, related-cases comment (KQL over the customer's SecurityIncident/SecurityAlert).
+- `Solution/Playbooks/dugganusa-first-look/azuredeploy.json` - run-once Logic App: our indicators vs the workspace's existing logs, one Informational case.
+- `Solution/Analytic Rules/dusa-repeating-case-pattern.json` - daily rule over SecurityIncident grouped by DUSA keys. `Solution/Analytic Rules/azuredeploy.json` is generated from the Content hub YAML; do not hand-edit it.
 - `VERSION`, `CHANGELOG.md`, `README.md`.
 
 ## Build, test, lint
