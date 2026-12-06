@@ -109,7 +109,7 @@
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "true (default): give the playbook's identity Microsoft Sentinel Responder on this resource group (to comment and tag) and, when RelatedLookbackDays is above 0, Log Analytics Reader on the workspace (to search for related cases). Needs Owner or User Access Administrator. Set false if you cannot grant roles, and have an admin grant both by hand."
+        "description": "true (default): give the playbook's identity Microsoft Sentinel Responder on this resource group (to comment and tag) and, when RelatedLookbackDays is above 0, Log Analytics Reader on the workspace (to search for related cases), and Key Vault Secrets User on the one secret (to read the key). Needs Owner or User Access Administrator. Set false if you cannot grant roles: the template then creates no role assignments, and an admin must grant all three by hand (Key Vault Secrets User on the secret, or the playbook cannot read its key)."
       }
     },
     "WorkspaceName": {
@@ -427,7 +427,8 @@
                         "uri": "@{parameters('ApiBase')}/api/v1/search/correlate?q=@{encodeUriComponent(item())}&behavior=1",
                         "headers": {
                           "Authorization": "@{concat('Bearer ', body('Get_DugganUSA_key')?['value'])}",
-                          "Accept": "application/json"
+                          "Accept": "application/json",
+                          "User-Agent": "DUSA-Enrich-Incident/1.8.1"
                         },
                         "retryPolicy": {
                           "type": "fixed",
@@ -1250,6 +1251,7 @@
       }
     },
     {
+      "condition": "[parameters('GrantResponderRole')]",
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
       "scope": "[concat('Microsoft.KeyVault/vaults/', parameters('KeyVaultName'), '/secrets/', parameters('SecretName'))]",
