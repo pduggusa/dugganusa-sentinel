@@ -81,6 +81,26 @@
       "metadata": {
         "description": "true (default): give the playbook's identity Microsoft Sentinel Responder on this resource group so it can comment and tag. Needs Owner or User Access Administrator. Set false if you cannot grant roles, and have an admin grant it by hand."
       }
+    },
+    "WorkspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel (Log Analytics) workspace in this resource group. The automation rule is created on it."
+      }
+    },
+    "CreateAutomationRule": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "true (default): also create the automation rule \"DUSA - enrich new incidents\" (when an incident is created, no conditions, run this playbook). false: create the playbook only and attach it yourself."
+      }
+    },
+    "SentinelServicePrincipalObjectId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional. Object ID of the \"Azure Security Insights\" service principal in your tenant (Microsoft Sentinel's own account for running playbooks). With GrantResponderRole=true and this set, the deployment gives it Microsoft Sentinel Automation Contributor on this resource group, so the automation rule can run the playbook. Find it: az ad sp list --display-name \"Azure Security Insights\" --query \"[].id\" -o tsv. Leave empty to grant it in the portal (Automation > Manage playbook permissions)."
+      }
     }
   },
   "resources": [
@@ -622,12 +642,62 @@
         "principalId": "[reference(resourceId('Microsoft.Logic/workflows', parameters('PlaybookName')), '2019-05-01', 'full').identity.principalId]",
         "principalType": "ServicePrincipal"
       }
+    },
+    {
+      "condition": "[and(parameters('GrantResponderRole'), not(empty(parameters('SentinelServicePrincipalObjectId'))))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(resourceGroup().id, parameters('SentinelServicePrincipalObjectId'), 'sentinel-automation-contributor')]",
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'f4c81013-99ee-4d62-a7ee-b3f1f648599a')]",
+        "principalId": "[parameters('SentinelServicePrincipalObjectId')]",
+        "principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "condition": "[parameters('CreateAutomationRule')]",
+      "type": "Microsoft.SecurityInsights/automationRules",
+      "apiVersion": "2024-09-01",
+      "scope": "[concat('Microsoft.OperationalInsights/workspaces/', parameters('WorkspaceName'))]",
+      "name": "[guid(resourceGroup().id, parameters('WorkspaceName'), parameters('PlaybookName'), 'dusa-enrich-new-incidents')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Logic/workflows', parameters('PlaybookName'))]",
+        "[resourceId('Microsoft.Authorization/roleAssignments', guid(resourceGroup().id, parameters('SentinelServicePrincipalObjectId'), 'sentinel-automation-contributor'))]"
+      ],
+      "properties": {
+        "displayName": "DUSA - enrich new incidents",
+        "order": 1,
+        "triggeringLogic": {
+          "isEnabled": true,
+          "triggersOn": "Incidents",
+          "triggersWhen": "Created",
+          "conditions": []
+        },
+        "actions": [
+          {
+            "order": 1,
+            "actionType": "RunPlaybook",
+            "actionConfiguration": {
+              "logicAppResourceId": "[resourceId('Microsoft.Logic/workflows', parameters('PlaybookName'))]",
+              "tenantId": "[subscription().tenantId]"
+            }
+          }
+        ]
+      }
     }
   ],
   "outputs": {
     "playbookResourceId": {
       "type": "string",
       "value": "[resourceId('Microsoft.Logic/workflows', parameters('PlaybookName'))]"
+    },
+    "automationRule": {
+      "type": "string",
+      "value": "[if(parameters('CreateAutomationRule'), 'DUSA - enrich new incidents (created)', 'not created: attach the playbook with an automation rule yourself')]"
+    },
+    "sentinelPlaybookPermission": {
+      "type": "string",
+      "value": "[if(and(parameters('GrantResponderRole'), not(empty(parameters('SentinelServicePrincipalObjectId')))), 'granted: Microsoft Sentinel Automation Contributor on this resource group', 'not granted by this deployment: Automation > Manage playbook permissions > tick this resource group > Apply')]"
     }
   }
 }
