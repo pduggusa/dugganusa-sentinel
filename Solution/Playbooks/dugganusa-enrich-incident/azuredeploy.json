@@ -379,7 +379,7 @@
                         "neighbors": "@if(equals(body('DUSA_correlate')?['data']?['neighbors']?['truncated'], true), '200+', string(coalesce(body('DUSA_correlate')?['data']?['neighbors']?['count'], 0)))",
                         "neighbor_basis": "@coalesce(body('DUSA_correlate')?['data']?['neighbors']?['key'], '')",
                         "what_it_did": "@coalesce(body('DUSA_correlate')?['data']?['behavior_summary'], '')",
-                        "tooling": "@coalesce(body('DUSA_correlate')?['data']?['tooling_summary'], '')"
+                        "tooling": "@if(greater(coalesce(body('DUSA_correlate')?['data']?['behavior']?['requests'], 0), 0), coalesce(body('DUSA_correlate')?['data']?['tooling_summary'], ''), '')"
                       }
                     },
                     "Append_row": {
