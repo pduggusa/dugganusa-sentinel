@@ -1,0 +1,61 @@
+// DUSA - repeating case pattern (hunting, 30 days)
+// Cases, open and closed, that share a DUSA group key: a DUSA- label written by the enrich playbook
+// (DUSA-net /24, DUSA-dom domain, DUSA-fam family or actor, DUSA-tool tool), or a /24 or domain in the
+// cases' alert entities that holds a DugganUSA indicator. Three or more cases per key.
+// The analytic rule of the same name runs this daily over 14 days (the longest a scheduled rule can look back).
+// Change lookback to 90d to see further; your workspace's retention is the limit.
+let lookback = 30d;
+let min_cases = 3;
+let dugganusa_identity = "identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d";
+let two_part = dynamic(["co.uk","org.uk","ac.uk","gov.uk","me.uk","net.uk","com.au","net.au","org.au","edu.au","gov.au","co.nz","org.nz","co.jp","ne.jp","or.jp","co.kr","com.br","com.cn","com.hk","com.mx","com.sg","com.tr","com.tw","co.in","co.za","co.il","com.ar","com.ua","com.pl","com.ru","co.id","com.my","com.vn","com.ph"]);
+let reg = (d:string) { let p = split(d, "."); let n = array_length(p); iff(n >= 3 and strcat_array(array_slice(p, n - 2, n - 1), ".") in (two_part), strcat_array(array_slice(p, n - 3, n - 1), "."), strcat_array(array_slice(p, n - 2, n - 1), ".")) };
+let Inc = SecurityIncident
+  | where TimeGenerated > ago(lookback)
+  | summarize arg_max(TimeGenerated, *) by IncidentNumber
+  | where Title !has "repeating case pattern" and Title !has "first look";
+// Keys the enrich playbook wrote as labels (fast path).
+let FromLabels = Inc
+  | mv-expand L = Labels
+  | extend Key = tostring(L.labelName)
+  | where Key matches regex "^DUSA-(net|dom|fam|tool):"
+  | project IncidentNumber, Key;
+// Keys derived from the alerts' own entities (the floor: works for cases closed before the playbook was installed).
+// Only a /24 or domain that holds a DugganUSA indicator in ThreatIntelIndicators becomes a key.
+let HeldKeys = toscalar(ThreatIntelIndicators
+  | where TimeGenerated > ago(lookback)
+  | where SourceSystem has "DugganUSA" or tostring(Data.created_by_ref) == dugganusa_identity
+  | where ObservableKey in ("ipv4-addr:value", "domain-name:value")
+  | summarize arg_max(TimeGenerated, *) by Id
+  | where IsDeleted == false
+  | extend V = tolower(tostring(ObservableValue))
+  | extend Key = iff(ObservableKey == "ipv4-addr:value", strcat("DUSA-net:", format_ipv4_mask(V, 24)), strcat("DUSA-dom:", reg(V)))
+  | summarize make_set(Key, 200000));
+let FromEntities = Inc
+  | mv-expand AlertId = AlertIds to typeof(string)
+  | join kind=inner (SecurityAlert | where TimeGenerated > ago(lookback) | summarize arg_max(TimeGenerated, Entities) by SystemAlertId) on $left.AlertId == $right.SystemAlertId
+  | mv-expand E = todynamic(Entities)
+  | extend Ip = tostring(E.Address), D = tolower(coalesce(tostring(E.DomainName), tostring(parse_url(tostring(E.Url)).Host)))
+  | extend Key = case(isnotnull(parse_ipv4(Ip)) and not(ipv4_is_private(Ip)), strcat("DUSA-net:", format_ipv4_mask(Ip, 24)), D contains ".", strcat("DUSA-dom:", reg(D)), "")
+  | where isnotempty(Key) and Key in (HeldKeys)
+  | project IncidentNumber, Key;
+union FromLabels, FromEntities
+| distinct IncidentNumber, Key
+| join kind=inner (Inc | project IncidentNumber, Status, Classification, CreatedTime) on IncidentNumber
+| order by IncidentNumber asc
+| summarize
+    Cases = count(),
+    Open = countif(Status != "Closed"),
+    Closed = countif(Status == "Closed"),
+    TruePositive = countif(Classification == "TruePositive"),
+    BenignOrFalse = countif(Classification in ("BenignPositive", "FalsePositive")),
+    FirstCase = min(CreatedTime),
+    LastCase = max(CreatedTime),
+    CaseList = make_list(strcat("#", IncidentNumber, " ", Status, iff(Status == "Closed", strcat(" (", Classification, ")"), "")), 50)
+    by Key
+| where Cases >= min_cases
+| extend KeyType = extract("^DUSA-([a-z]+):", 1, Key), KeyValue = substring(Key, indexof(Key, ":") + 1)
+| extend CaseNumbers = strcat_array(CaseList, ", ")
+| extend DomainName = iff(KeyType == "dom", KeyValue, ""), MalwareName = iff(KeyType == "fam", KeyValue, "")
+| extend timestamp = LastCase
+| project timestamp, Key, KeyType, KeyValue, Cases, Open, Closed, TruePositive, BenignOrFalse, FirstCase, LastCase, CaseNumbers, DomainName, MalwareName
+| order by Cases desc
