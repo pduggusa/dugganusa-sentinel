@@ -33,7 +33,7 @@ let HeldKeys = toscalar(ThreatIntelIndicators
   | where SourceSystem has "DugganUSA" or tostring(Data.created_by_ref) == dugganusa_identity
   | where ObservableKey in ("ipv4-addr:value", "domain-name:value")
   | summarize arg_max(TimeGenerated, *) by Id
-  | where IsDeleted == false
+  | where IsDeleted == false and IsActive == true
   | extend V = tolower(tostring(ObservableValue))
   | extend Key = iff(ObservableKey == "ipv4-addr:value", strcat("DUSA-net:", format_ipv4_mask(V, 24)), strcat("DUSA-dom:", reg(V)))
   | summarize make_set(Key, 200000));

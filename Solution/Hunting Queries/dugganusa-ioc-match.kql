@@ -10,7 +10,7 @@ let Indicators =
     | where TimeGenerated > ago(14d)
     | where tostring(Data.created_by_ref) == dugganusa_identity or SourceSystem has "DugganUSA"
     | summarize arg_max(TimeGenerated, *) by Id
-    | where IsDeleted == false and (isempty(ValidUntil) or ValidUntil > now())
+    | where IsDeleted == false and IsActive == true and (isempty(ValidUntil) or ValidUntil > now())
     | where Confidence >= confidence_floor
     | where ObservableKey in ("ipv4-addr:value", "domain-name:value", "url:value")
     | project IOC = tolower(tostring(ObservableValue)), ObservableKey, Confidence, IndicatorStixId = tostring(Data.id);
