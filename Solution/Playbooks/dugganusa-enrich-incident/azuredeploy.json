@@ -1319,6 +1319,20 @@
           "resources": []
         }
       }
+    },
+    {
+      "condition": "[and(parameters('EnableUsageAttribution'), not(empty(parameters('AzureOpenAIEndpoint'))), not(empty(parameters('AzureOpenAIDeployment'))))]",
+      "apiVersion": "2020-06-01",
+      "name": "pid-72cff54c-5ad9-497f-bf71-c3edd2235888",
+      "type": "Microsoft.Resources/deployments",
+      "properties": {
+        "mode": "Incremental",
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "resources": []
+        }
+      }
     }
   ],
   "outputs": {
