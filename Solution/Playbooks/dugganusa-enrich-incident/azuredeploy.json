@@ -674,15 +674,22 @@
                       }
                     },
                     "Append_tool_info": {
-                      "type": "AppendToArrayVariable",
+                      "type": "Foreach",
+                      "description": "One element per matched tool. AppendToArrayVariable refuses an array value, so 1.9.0 failed here on every run and DUSA-tool keys never reached the related-cases search.",
+                      "foreach": "@body('Select_tool_info')",
+                      "actions": {
+                        "Append_tool_item": {
+                          "type": "AppendToArrayVariable",
+                          "inputs": {
+                            "name": "ToolInfo",
+                            "value": "@item()"
+                          }
+                        }
+                      },
                       "runAfter": {
                         "Select_tool_info": [
                           "Succeeded"
                         ]
-                      },
-                      "inputs": {
-                        "name": "ToolInfo",
-                        "value": "@body('Select_tool_info')"
                       }
                     }
                   }

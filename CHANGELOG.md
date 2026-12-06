@@ -17,6 +17,9 @@ Two fixes. Nothing to change in saved parameter files; redeploy the playbooks an
 - If the check cannot finish, the playbook looks nothing up, sends nothing to DugganUSA, writes "nothing looked up" on the incident, and the run ends as Failed.
 - New: `node --test tests/` runs the template's own SkipDomains expressions against these cases, with no network.
 
+### Fixed — the Tooling group label never reached related cases
+- In 1.9.0 the step that collects matched tools for related cases (`Append_tool_info`) failed on every run: Logic Apps cannot append a whole list in one step. The comment still showed the Tooling column, but `DUSA-tool:` labels were never used to find related cases. It now adds one tool at a time. Found running 1.9.1 live in our own workspace.
+
 ### Changed
 - `User-Agent` is now `DUSA-Enrich-Incident/1.9.1` and `DUSA-Report-Hit/1.9.1`.
 
