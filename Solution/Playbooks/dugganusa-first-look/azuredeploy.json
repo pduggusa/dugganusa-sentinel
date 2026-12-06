@@ -1,0 +1,316 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "title": "DUSA - First look (DugganUSA for Microsoft Defender)",
+    "description": "Microsoft Sentinel playbook that runs once, about 10 minutes after you deploy it. It matches the DugganUSA indicators already in ThreatIntelIndicators against the logs your workspace already holds (firewalls and proxies, ASIM network sessions and DNS, Defender for Endpoint network events, Windows DNS, Entra ID sign-ins, links in mail and Safe Links clicks) and opens ONE Informational case, \"DUSA - first look: what the last N days already held\": the answer per table, the top indicators with first and last seen, and the devices and users involved. A table that is not connected is reported as \"no answer\", never as clean, and the case says how many days your workspace actually keeps. Reads your own workspace only; nothing is sent to DugganUSA. Delete the Logic App when you have read the case. Needs the TAXII connector first.",
+    "author": "DugganUSA LLC",
+    "support": {
+      "tier": "Partner",
+      "email": "support@dugganusa.com"
+    }
+  },
+  "parameters": {
+    "PlaybookName": {
+      "type": "string",
+      "defaultValue": "DUSA-First-Look",
+      "metadata": {
+        "description": "Name of the Logic App this creates. Delete it after the case appears."
+      }
+    },
+    "WorkspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel (Log Analytics) workspace in this resource group."
+      }
+    },
+    "LookbackDays": {
+      "type": "int",
+      "defaultValue": 90,
+      "minValue": 1,
+      "maxValue": 730,
+      "metadata": {
+        "description": "How many days of your logs to search. Default 90. Your workspace's retention is the real limit and the case says how many days it covered. With Microsoft Sentinel, keeping Analytics-tier data 90 days costs nothing extra; beyond 90 days is charged."
+      }
+    },
+    "ConfidenceFloor": {
+      "type": "int",
+      "defaultValue": 80,
+      "minValue": 0,
+      "maxValue": 95,
+      "metadata": {
+        "description": "Only DugganUSA indicators at or above this confidence are matched (0-95). Default 80, the same floor as the analytic rules."
+      }
+    },
+    "FeedSourceName": {
+      "type": "string",
+      "defaultValue": "DugganUSA",
+      "metadata": {
+        "description": "Text contained in the Source of the DugganUSA indicators (the TAXII connection's friendly name). Default DugganUSA, which matches both DUSA-DugganUSA and the older DugganUSA. Indicators carrying the DugganUSA STIX identity match either way."
+      }
+    },
+    "SkipTables": {
+      "type": "array",
+      "defaultValue": [],
+      "metadata": {
+        "description": "Tables NOT to search, e.g. [\"CommonSecurityLog\"]. List any table on the Basic or Auxiliary plan (those bill per GB scanned; Analytics-tier queries are free), and any very large table if the run times out. Choices: CommonSecurityLog, ASimNetworkSessionLogs, DeviceNetworkEvents, DnsEvents, ASimDnsActivityLogs, SigninLogs, AADNonInteractiveUserSignInLogs, EmailUrlInfo, UrlClickEvents. A skipped table is reported as skipped, never as clean."
+      }
+    },
+    "GrantRoles": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "true (default): give the playbook's identity Log Analytics Reader (to search) and Microsoft Sentinel Responder (to open the case) on the workspace. Needs Owner or User Access Administrator. false: an admin grants both by hand before the run."
+      }
+    },
+    "EnableUsageAttribution": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "true (default): include Microsoft's partner usage attribution, an empty deployment named pid-d1e6d6eb-ee9a-44ea-89c7-e438b9afb7f7 (the same one as the enrich playbook) that tells Microsoft these resources came from a DugganUSA template. It deploys nothing and sends DugganUSA none of your data. false: leave it out."
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Logic/workflows",
+      "apiVersion": "2019-05-01",
+      "name": "[parameters('PlaybookName')]",
+      "location": "[resourceGroup().location]",
+      "tags": {
+        "hidden-SentinelTemplateName": "DUSA-First-Look",
+        "hidden-SentinelTemplateVersion": "1.0"
+      },
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "properties": {
+        "state": "Enabled",
+        "definition": {
+          "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {
+            "WorkspaceId": {
+              "type": "String",
+              "defaultValue": "[reference(resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName')), '2022-10-01').customerId]"
+            },
+            "WorkspaceArmId": {
+              "type": "String",
+              "defaultValue": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName'))]"
+            },
+            "IncidentId": {
+              "type": "String",
+              "defaultValue": "[guid(resourceGroup().id, parameters('WorkspaceName'), parameters('PlaybookName'), 'dusa-first-look')]"
+            },
+            "LookbackDays": {
+              "type": "Int",
+              "defaultValue": "[parameters('LookbackDays')]"
+            },
+            "ConfidenceFloor": {
+              "type": "Int",
+              "defaultValue": "[parameters('ConfidenceFloor')]"
+            },
+            "FeedSourceName": {
+              "type": "String",
+              "defaultValue": "[parameters('FeedSourceName')]"
+            },
+            "SkipTables": {
+              "type": "Array",
+              "defaultValue": "[parameters('SkipTables')]"
+            }
+          },
+          "triggers": {
+            "Once_after_deploy": {
+              "type": "Recurrence",
+              "description": "Runs once when deployed, then not again for 12 months. Delete this Logic App when you have read the case; a later run updates the same case.",
+              "recurrence": {
+                "frequency": "Month",
+                "interval": 12
+              }
+            }
+          },
+          "actions": {
+            "Wait_for_roles": {
+              "type": "Wait",
+              "runAfter": {},
+              "description": "Role assignments made by the deployment can take a few minutes to apply.",
+              "inputs": {
+                "interval": {
+                  "count": 10,
+                  "unit": "Minute"
+                }
+              }
+            },
+            "Query_first_look": {
+              "type": "Http",
+              "runAfter": {
+                "Wait_for_roles": [
+                  "Succeeded"
+                ]
+              },
+              "description": "One Log Analytics query against your own workspace (Log Analytics Reader). Reads ThreatIntelIndicators and the telemetry tables listed in the case; nothing is sent to DugganUSA.",
+              "inputs": {
+                "method": "POST",
+                "uri": "https://api.loganalytics.io/v1/workspaces/@{parameters('WorkspaceId')}/query",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "Prefer": "wait=110"
+                },
+                "body": {
+                  "query": "let lookback = @{parameters('LookbackDays')}d;\nlet floor = @{parameters('ConfidenceFloor')};\nlet src = base64_decode_tostring(\"@{base64(parameters('FeedSourceName'))}\");\nlet skip = todynamic(base64_decode_tostring(\"@{base64(string(parameters('SkipTables')))}\"));\nlet dugganusa_identity = \"identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d\";\nlet esc = (s:string) { replace_string(replace_string(replace_string(replace_string(s, \"&\", \"&amp;\"), \"<\", \"&lt;\"), \">\", \"&gt;\"), \"\\\"\", \"&quot;\") };\nlet TI = ThreatIntelIndicators\n  | where TimeGenerated > ago(lookback)\n  | where SourceSystem contains src or tostring(Data.created_by_ref) == dugganusa_identity\n  | summarize arg_max(TimeGenerated, *) by Id\n  | where IsDeleted == false and Confidence >= floor\n  | extend Kind = case(ObservableKey in (\"ipv4-addr:value\", \"ipv6-addr:value\"), \"ip\", ObservableKey == \"domain-name:value\", \"domain\", ObservableKey == \"url:value\", \"url\", \"\")\n  | where isnotempty(Kind)\n  | extend V = tolower(tostring(ObservableValue)), IndName = tostring(Data.name)\n  | summarize arg_max(Confidence, IndName) by V, Kind;\nlet ips = toscalar(TI | where Kind == \"ip\" | summarize make_set(V, 500000));\nlet doms = toscalar(TI | where Kind == \"domain\" | summarize make_set(V, 500000));\nlet urls = toscalar(TI | where Kind == \"url\" | summarize make_set(V, 500000));\nlet Expected = datatable(Table:string, Plain:string) [\n  \"CommonSecurityLog\", \"Firewalls and proxies (CEF)\",\n  \"ASimNetworkSessionLogs\", \"Network sessions (ASIM)\",\n  \"DeviceNetworkEvents\", \"Defender for Endpoint network events\",\n  \"DnsEvents\", \"Windows DNS\",\n  \"ASimDnsActivityLogs\", \"DNS (ASIM)\",\n  \"SigninLogs\", \"Entra ID sign-ins\",\n  \"AADNonInteractiveUserSignInLogs\", \"Entra ID non-interactive sign-ins\",\n  \"EmailUrlInfo\", \"Links in mail (Defender for Office 365)\",\n  \"UrlClickEvents\", \"Safe Links clicks\"\n];\nlet Present = union isfuzzy=true\n  (datatable(Table:string, Rows:long, Earliest:datetime) [])\n@{if(contains(parameters('SkipTables'), 'CommonSecurityLog'), '', '  , (CommonSecurityLog | where TimeGenerated > ago(lookback) | summarize Rows = count(), Earliest = min(TimeGenerated) | extend Table = \"CommonSecurityLog\")')}\n@{if(contains(parameters('SkipTables'), 'ASimNetworkSessionLogs'), '', '  , (ASimNetworkSessionLogs | where TimeGenerated > ago(lookback) | summarize Rows = count(), Earliest = min(TimeGenerated) | extend Table = \"ASimNetworkSessionLogs\")')}\n@{if(contains(parameters('SkipTables'), 'DeviceNetworkEvents'), '', '  , (DeviceNetworkEvents | where TimeGenerated > ago(lookback) | summarize Rows = count(), Earliest = min(TimeGenerated) | extend Table = \"DeviceNetworkEvents\")')}\n@{if(contains(parameters('SkipTables'), 'DnsEvents'), '', '  , (DnsEvents | where TimeGenerated > ago(lookback) | summarize Rows = count(), Earliest = min(TimeGenerated) | extend Table = \"DnsEvents\")')}\n@{if(contains(parameters('SkipTables'), 'ASimDnsActivityLogs'), '', '  , (ASimDnsActivityLogs | where TimeGenerated > ago(lookback) | summarize Rows = count(), Earliest = min(TimeGenerated) | extend Table = \"ASimDnsActivityLogs\")')}\n@{if(contains(parameters('SkipTables'), 'SigninLogs'), '', '  , (SigninLogs | where TimeGenerated > ago(lookback) | summarize Rows = count(), Earliest = min(TimeGenerated) | extend Table = \"SigninLogs\")')}\n@{if(contains(parameters('SkipTables'), 'AADNonInteractiveUserSignInLogs'), '', '  , (AADNonInteractiveUserSignInLogs | where TimeGenerated > ago(lookback) | summarize Rows = count(), Earliest = min(TimeGenerated) | extend Table = \"AADNonInteractiveUserSignInLogs\")')}\n@{if(contains(parameters('SkipTables'), 'EmailUrlInfo'), '', '  , (EmailUrlInfo | where TimeGenerated > ago(lookback) | summarize Rows = count(), Earliest = min(TimeGenerated) | extend Table = \"EmailUrlInfo\")')}\n@{if(contains(parameters('SkipTables'), 'UrlClickEvents'), '', '  , (UrlClickEvents | where TimeGenerated > ago(lookback) | summarize Rows = count(), Earliest = min(TimeGenerated) | extend Table = \"UrlClickEvents\")')};\nlet Hits = union isfuzzy=true\n  (datatable(Table:string, TimeGenerated:datetime, Ip1:string, Ip2:string, Host:string, Url:string, Device:string, User:string) [])\n@{if(contains(parameters('SkipTables'), 'CommonSecurityLog'), '', '  , (CommonSecurityLog | where TimeGenerated > ago(lookback) | project Table = \"CommonSecurityLog\", TimeGenerated, Ip1 = tostring(SourceIP), Ip2 = tostring(DestinationIP), Host = tolower(tostring(DestinationHostName)), Url = tolower(tostring(RequestURL)), Device = tostring(coalesce(DeviceName, Computer)), User = tostring(coalesce(SourceUserName, DestinationUserName)) | where Ip1 in (ips) or Ip2 in (ips) or Host in (doms) or Url in (urls))')}\n@{if(contains(parameters('SkipTables'), 'ASimNetworkSessionLogs'), '', '  , (ASimNetworkSessionLogs | where TimeGenerated > ago(lookback) | project Table = \"ASimNetworkSessionLogs\", TimeGenerated, Ip1 = tostring(SrcIpAddr), Ip2 = tostring(DstIpAddr), Host = tolower(tostring(DstHostname)), Url = \"\", Device = tostring(Dvc), User = tostring(SrcUsername) | where Ip1 in (ips) or Ip2 in (ips) or Host in (doms))')}\n@{if(contains(parameters('SkipTables'), 'DeviceNetworkEvents'), '', '  , (DeviceNetworkEvents | where TimeGenerated > ago(lookback) | project Table = \"DeviceNetworkEvents\", TimeGenerated, Ip1 = tostring(RemoteIP), Ip2 = \"\", Host = tolower(tostring(split(replace_regex(tostring(RemoteUrl), \"^[a-zA-Z]+://\", \"\"), \"/\")[0])), Url = tolower(tostring(RemoteUrl)), Device = tostring(DeviceName), User = tostring(InitiatingProcessAccountName) | where Ip1 in (ips) or Host in (doms) or Url in (urls))')}\n@{if(contains(parameters('SkipTables'), 'DnsEvents'), '', '  , (DnsEvents | where TimeGenerated > ago(lookback) | project Table = \"DnsEvents\", TimeGenerated, Ip1 = \"\", Ip2 = \"\", Host = tolower(trim_end(\"[.]\", tostring(Name))), Url = \"\", Device = tostring(Computer), User = \"\" | where Host in (doms))')}\n@{if(contains(parameters('SkipTables'), 'ASimDnsActivityLogs'), '', '  , (ASimDnsActivityLogs | where TimeGenerated > ago(lookback) | project Table = \"ASimDnsActivityLogs\", TimeGenerated, Ip1 = \"\", Ip2 = \"\", Host = tolower(trim_end(\"[.]\", tostring(DnsQuery))), Url = \"\", Device = tostring(Dvc), User = tostring(SrcUsername) | where Host in (doms))')}\n@{if(contains(parameters('SkipTables'), 'SigninLogs'), '', '  , (SigninLogs | where TimeGenerated > ago(lookback) | project Table = \"SigninLogs\", TimeGenerated, Ip1 = tostring(IPAddress), Ip2 = \"\", Host = \"\", Url = \"\", Device = \"\", User = tostring(UserPrincipalName) | where Ip1 in (ips))')}\n@{if(contains(parameters('SkipTables'), 'AADNonInteractiveUserSignInLogs'), '', '  , (AADNonInteractiveUserSignInLogs | where TimeGenerated > ago(lookback) | project Table = \"AADNonInteractiveUserSignInLogs\", TimeGenerated, Ip1 = tostring(IPAddress), Ip2 = \"\", Host = \"\", Url = \"\", Device = \"\", User = tostring(UserPrincipalName) | where Ip1 in (ips))')}\n@{if(contains(parameters('SkipTables'), 'EmailUrlInfo'), '', '  , (EmailUrlInfo | where TimeGenerated > ago(lookback) | project Table = \"EmailUrlInfo\", TimeGenerated, Ip1 = \"\", Ip2 = \"\", Host = tolower(tostring(UrlDomain)), Url = tolower(tostring(Url)), Device = \"\", User = \"\" | where Host in (doms) or Url in (urls))')}\n@{if(contains(parameters('SkipTables'), 'UrlClickEvents'), '', '  , (UrlClickEvents | where TimeGenerated > ago(lookback) | project Table = \"UrlClickEvents\", TimeGenerated, Ip1 = tostring(IPAddress), Ip2 = \"\", Host = tolower(tostring(parse_url(tostring(Url)).Host)), Url = tolower(tostring(Url)), Device = \"\", User = tostring(AccountUpn) | where Ip1 in (ips) or Host in (doms) or Url in (urls))')}\n  | extend Ind = case(Ip1 in (ips), Ip1, Ip2 in (ips), Ip2, Host in (doms), Host, Url in (urls), Url, \"\")\n  | where isnotempty(Ind);\nlet HitByTable = Hits | summarize Matches = count(), Indicators = dcount(Ind) by Table;\nlet TableHtml = toscalar(Expected | serialize Ord = row_number()\n  | join kind=leftouter Present on Table\n  | join kind=leftouter HitByTable on Table\n  | extend Covered = iff(isnull(Earliest), long(null), datetime_diff(\"day\", now(), Earliest))\n  | extend Answer = case(\n      Table in (skip), \"skipped (listed in SkipTables): no answer\",\n      isnull(Rows), \"not connected: no answer (this is not the same as clean)\",\n      Rows == 0, \"no rows in this period (not connected, or nothing sent): no answer\",\n      coalesce(Matches, 0) == 0, strcat(\"searched \", Rows, \" rows covering \", Covered, \" days: no match at confidence \", floor, \" or higher\"),\n      strcat(\"<b>\", Matches, \" matching events, \", Indicators, \" indicator(s)</b>, in \", Rows, \" rows covering \", Covered, \" days\"))\n  | order by Ord asc\n  | extend H = strcat(\"<tr><td>\", Plain, \" (\", Table, \")</td><td>\", Answer, \"</td></tr>\")\n  | summarize strcat_array(make_list(H), \"\"));\nlet Days = toscalar(Present | where Rows > 0 | summarize datetime_diff(\"day\", now(), min(Earliest)));\nlet TotalHits = toscalar(Hits | count);\nlet IndHit = toscalar(Hits | summarize dcount(Ind));\nlet TIcount = toscalar(TI | count);\nlet TopInd = toscalar(Hits\n  | summarize Events = count(), First = min(TimeGenerated), Last = max(TimeGenerated), Tables = make_set(Table, 5) by Ind\n  | join kind=leftouter (TI | project Ind = V, Confidence, IndName) on Ind\n  | top 20 by Events desc\n  | extend H = strcat(\"<tr><td><code>\", esc(Ind), \"</code></td><td>\", Confidence, \"</td><td>\", esc(IndName), \"</td><td>\", Events, \"</td><td>\", format_datetime(First, \"yyyy-MM-dd\"), \" to \", format_datetime(Last, \"yyyy-MM-dd\"), \"</td><td>\", esc(strcat_array(Tables, \", \")), \"</td></tr>\")\n  | summarize strcat_array(make_list(H), \"\"));\nlet TopDev = toscalar(Hits | where isnotempty(Device) | summarize Events = count(), Inds = dcount(Ind) by Device | top 20 by Events desc\n  | extend H = strcat(esc(Device), \" (\", Events, \" events, \", Inds, \" indicator(s))\") | summarize strcat_array(make_list(H), \"; \"));\nlet TopUser = toscalar(Hits | where isnotempty(User) | summarize Events = count(), Inds = dcount(Ind) by User | top 20 by Events desc\n  | extend H = strcat(esc(User), \" (\", Events, \" events, \", Inds, \" indicator(s))\") | summarize strcat_array(make_list(H), \"; \"));\nlet Head = case(\n  TIcount == 0, strcat(\"<p><b>No DugganUSA indicators at confidence \", floor, \" or higher are in ThreatIntelIndicators</b>, so this first look has no answer. Connect the feed (the TAXII connector), wait for the first poll, then run the playbook again.</p>\"),\n  TotalHits == 0, strcat(\"<p>None of the \", TIcount, \" DugganUSA indicators at confidence \", floor, \" or higher appear in the tables marked <i>searched</i> below. A table marked <i>not connected</i> or <i>no answer</i> was not checked; that is not the same as clean.</p>\"),\n  strcat(\"<p><b>\", IndHit, \" DugganUSA indicator(s) already appear in your logs, in \", TotalHits, \" events.</b> Checked \", TIcount, \" indicators at confidence \", floor, \" or higher.</p>\"));\nlet Span = iff(isnull(Days), \"\", strcat(\"<p>Your workspace keeps these tables for up to \", Days, \" days, so this covers \", Days, \" of the @{parameters('LookbackDays')} days asked for. With Microsoft Sentinel, keeping Analytics-tier data 90 days costs nothing extra.</p>\"));\nlet Html = strcat(Head, Span,\n  \"<p><b>Per table</b></p><table><tr><th>Table</th><th>Answer</th></tr>\", TableHtml, \"</table>\",\n  iff(TotalHits == 0, \"\", strcat(\"<p><b>Top indicators</b> (up to 20)</p><table><tr><th>Indicator</th><th>Confidence</th><th>Name</th><th>Events</th><th>Seen</th><th>Tables</th></tr>\", TopInd, \"</table><p><b>Devices touched</b> (up to 20): \", iff(isempty(TopDev), \"none recorded\", TopDev), \"</p><p><b>Users touched</b> (up to 20): \", iff(isempty(TopUser), \"none recorded\", TopUser), \"</p>\")),\n  \"<p><small>An indicator in the feed today may not have been listed on the day it appears in your logs: this is a look back with today&#39;s list. Matches are exact (an IP address, a domain name, a full URL). Read from your own workspace; nothing is sent to DugganUSA.</small></p>\");\nprint TotalHits = TotalHits, IndHit = IndHit, TIcount = TIcount, Days = Days, Html = Html\n"
+                },
+                "authentication": {
+                  "type": "ManagedServiceIdentity",
+                  "audience": "https://api.loganalytics.io"
+                },
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT1M"
+                }
+              }
+            },
+            "Create_case": {
+              "type": "Http",
+              "runAfter": {
+                "Query_first_look": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "method": "PUT",
+                "uri": "https://management.azure.com@{parameters('WorkspaceArmId')}/providers/Microsoft.SecurityInsights/incidents/@{parameters('IncidentId')}?api-version=2024-09-01",
+                "body": {
+                  "properties": {
+                    "title": "DUSA - first look: what the last @{parameters('LookbackDays')} days already held",
+                    "severity": "Informational",
+                    "status": "New",
+                    "description": "@{coalesce(body('Query_first_look')?['tables']?[0]?['rows']?[0]?[1], 0)} DugganUSA indicator(s) at confidence @{parameters('ConfidenceFloor')} or higher appear in @{coalesce(body('Query_first_look')?['tables']?[0]?['rows']?[0]?[0], 0)} events in your logs. Your workspace keeps @{coalesce(body('Query_first_look')?['tables']?[0]?['rows']?[0]?[3], 0)} days of the @{parameters('LookbackDays')} asked for, so that is what this covers. The comment has the answer per table, the top indicators with first and last seen, and the devices and users involved. A table marked not connected has no answer; that is not the same as clean. Created once by the DUSA-First-Look playbook: delete the playbook when you are done.",
+                    "labels": [
+                      {
+                        "labelName": "DUSA:first-look",
+                        "labelType": "User"
+                      }
+                    ]
+                  }
+                },
+                "authentication": {
+                  "type": "ManagedServiceIdentity",
+                  "audience": "https://management.azure.com/"
+                }
+              }
+            },
+            "Comment_case": {
+              "type": "Http",
+              "runAfter": {
+                "Create_case": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "method": "PUT",
+                "uri": "https://management.azure.com@{parameters('WorkspaceArmId')}/providers/Microsoft.SecurityInsights/incidents/@{parameters('IncidentId')}/comments/@{guid()}?api-version=2024-09-01",
+                "body": {
+                  "properties": {
+                    "message": "<p><b>DUSA - first look</b>, @{utcNow()}: DugganUSA indicators already in ThreatIntelIndicators, matched against what your workspace already holds.</p>@{body('Query_first_look')?['tables']?[0]?['rows']?[0]?[4]}"
+                  }
+                },
+                "authentication": {
+                  "type": "ManagedServiceIdentity",
+                  "audience": "https://management.azure.com/"
+                }
+              }
+            },
+            "Create_case_failed": {
+              "type": "Http",
+              "runAfter": {
+                "Query_first_look": [
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "inputs": {
+                "method": "PUT",
+                "uri": "https://management.azure.com@{parameters('WorkspaceArmId')}/providers/Microsoft.SecurityInsights/incidents/@{parameters('IncidentId')}?api-version=2024-09-01",
+                "body": {
+                  "properties": {
+                    "title": "DUSA - first look: could not search your workspace",
+                    "severity": "Informational",
+                    "status": "New",
+                    "description": "The first-look query failed (HTTP @{coalesce(outputs('Query_first_look')?['statusCode'], 0)}), so there is no answer yet, which is not the same as clean. 403: give the playbook Log Analytics Reader on the workspace. A timeout (the query has about two minutes): list your largest tables in SkipTables or lower LookbackDays, then run the playbook again (Logic app > Run trigger).",
+                    "labels": [
+                      {
+                        "labelName": "DUSA:first-look",
+                        "labelType": "User"
+                      }
+                    ]
+                  }
+                },
+                "authentication": {
+                  "type": "ManagedServiceIdentity",
+                  "audience": "https://management.azure.com/"
+                }
+              }
+            }
+          },
+          "outputs": {}
+        },
+        "parameters": {}
+      }
+    },
+    {
+      "condition": "[parameters('GrantRoles')]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[concat('Microsoft.OperationalInsights/workspaces/', parameters('WorkspaceName'))]",
+      "name": "[guid(resourceGroup().id, parameters('WorkspaceName'), parameters('PlaybookName'), 'log-analytics-reader')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Logic/workflows', parameters('PlaybookName'))]"
+      ],
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '73c42c96-874c-492b-b04d-ab87d138a893')]",
+        "principalId": "[reference(resourceId('Microsoft.Logic/workflows', parameters('PlaybookName')), '2019-05-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "condition": "[parameters('GrantRoles')]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[concat('Microsoft.OperationalInsights/workspaces/', parameters('WorkspaceName'))]",
+      "name": "[guid(resourceGroup().id, parameters('WorkspaceName'), parameters('PlaybookName'), 'sentinel-responder')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Logic/workflows', parameters('PlaybookName'))]"
+      ],
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '3e150937-b8fe-4cfb-8069-0eaf05ecd056')]",
+        "principalId": "[reference(resourceId('Microsoft.Logic/workflows', parameters('PlaybookName')), '2019-05-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "condition": "[parameters('EnableUsageAttribution')]",
+      "apiVersion": "2020-06-01",
+      "name": "pid-d1e6d6eb-ee9a-44ea-89c7-e438b9afb7f7",
+      "type": "Microsoft.Resources/deployments",
+      "properties": {
+        "mode": "Incremental",
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "resources": []
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "playbookResourceId": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.Logic/workflows', parameters('PlaybookName'))]"
+    },
+    "whatHappensNext": {
+      "type": "string",
+      "value": "In about 10 minutes the playbook opens one Informational case, DUSA - first look. Read it, then delete the Logic App."
+    }
+  }
+}
