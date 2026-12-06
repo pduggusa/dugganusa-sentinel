@@ -23,7 +23,7 @@ Sources: [Sentinel billing](https://learn.microsoft.com/en-us/azure/sentinel/bil
 | 3 | **Enrich playbook + automation rule**: a comment and `DUSA:<verdict>` tags on every new incident, plus a second comment, *DUSA - related cases (open and closed)*: what was done last time, from your own closed cases | [Deploy to Azure](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FPlaybooks%2Fdugganusa-enrich-incident%2Fazuredeploy.json) ([steps](assistant/04-deploy-the-enrich-playbook.md)) | Sentinel, Logic Apps (Consumption, billed per run), a Key Vault on Azure RBAC | **Automation > Automation rules** lists *DUSA - enrich new incidents*, and the next incident with an IP, domain, URL or hash gets a comment starting *DUSA enrichment* and one starting *DUSA - related cases* |
 | 4 | **First look** (run once): which of our indicators your logs already held, as one Informational case | [Deploy to Azure](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FPlaybooks%2Fdugganusa-first-look%2Fazuredeploy.json) | Sentinel, Logic Apps (Consumption, one run) | About 10 minutes later, **Incidents** has *DUSA - first look: what the last 90 days already held*. Then delete the **DUSA-First-Look** Logic App |
 | 5 | **Repeating case pattern**: one Informational incident a day per /24, domain, family or tool shared by 3 or more cases | [Deploy to Azure](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FAnalytic%2520Rules%2Fdusa-repeating-case-pattern.json) | Sentinel | **Analytics > Active rules**, search DUSA: *DUSA - repeating case pattern*, enabled |
-| 6 | **Report-hit playbook** (optional): tells us which of our indicators fired, the indicator value only | [Deploy to Azure](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FPlaybooks%2Fdugganusa-report-hit%2Fazuredeploy.json) | Sentinel, Logic Apps (Consumption) | Run it on one incident: **Logic apps > DUSA-Report-Feed-Hit > Run history** shows Succeeded |
+| 6 | **Report-hit playbook** (optional): tells us which of our indicators fired. From 1.8.1 it first checks each IP and URL on the incident against DugganUSA indicators in your own workspace (one Log Analytics query) and sends only exact matches; private and reserved addresses never leave. **Up to 1.8.0 it sent every IP and URL entity on the incident: redeploy.** Needs `WorkspaceName` | [Deploy to Azure](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FPlaybooks%2Fdugganusa-report-hit%2Fazuredeploy.json) | Sentinel, Logic Apps (Consumption) | Run it on one incident: **Logic apps > DUSA-Report-Feed-Hit > Run history** shows Succeeded |
 | 7 | **Defender for Endpoint indicator sync**: our curated indicators as custom indicators (alert by default, block when you choose) | No template: a script you schedule. [Path B](../Defender/README.md#path-b-defender-for-endpoint-custom-indicators) | Defender for Endpoint P1 or P2, or Defender for Business | Defender portal **Settings > Endpoints > Indicators** lists the entries the run summary counted |
 | 8 | **Exchange Online Tenant Allow/Block List sync**: our top domains, URLs and SHA-256 hashes blocked in mail | No template: a PowerShell 7 script you schedule. [Path C](../Defender/README.md#path-c-exchange-online-tenant-allowblock-list-the-free-plan) | Any Exchange Online plan, including plain Exchange Online Protection | `Get-TenantAllowBlockListItems -ListType Url -Block` lists the entries the run created |
 
@@ -37,7 +37,8 @@ one scheduled query a day (row 5). Analytics-tier queries are free.
 ## Microsoft partner usage attribution
 
 These templates include Microsoft's partner usage attribution: it tells Microsoft that resources were deployed from
-a DugganUSA template, so Microsoft can credit us. We do not receive your usage data. It is one empty deployment
+a DugganUSA template, so Microsoft can credit us. Microsoft does not share these attribution records or counts with partners: DugganUSA
+cannot see who deployed a template or how many times, and we do not receive your usage data. It is one empty deployment
 named `pid-<GUID>` in your resource group; it creates nothing and costs nothing. To turn it off, deploy with
 `EnableUsageAttribution=false` (every template has the parameter).
 
@@ -46,8 +47,8 @@ named `pid-<GUID>` in your resource group; it creates nothing and costs nothing.
 | TAXII connector | `pid-af386035-690a-49e2-a5d4-82c4527ccd16` |
 | Analytic rules | `pid-fe74c0da-cee3-4600-93fe-5a5423e61145` |
 | Enrich playbook (and its automation rule) | `pid-d1e6d6eb-ee9a-44ea-89c7-e438b9afb7f7` |
-| First look | `pid-d1e6d6eb-ee9a-44ea-89c7-e438b9afb7f7` (same as the enrich playbook) |
-| Repeating case pattern | `pid-fe74c0da-cee3-4600-93fe-5a5423e61145` (same as the analytic rules) |
+| First look | `pid-644f456e-c57f-4471-ab1d-d6f590ef813c` |
+| Repeating case pattern | `pid-85e1db46-d8f1-4a44-ac1c-da9a13e4e6dc` |
 | Report-hit playbook | `pid-cd5571d9-8c49-4560-9f4c-96f828b13966` |
 
 Microsoft's notice, as Microsoft words it: "When you deploy this template, Microsoft can identify the installation of
