@@ -12,7 +12,7 @@ let reg = (d:string) { let p = split(d, "."); let n = array_length(p); iff(n >= 
 let Inc = SecurityIncident
   | where TimeGenerated > ago(lookback)
   | summarize arg_max(TimeGenerated, *) by IncidentNumber
-  | where Title !has "repeating case pattern" and Title !has "first look";
+  | where not(Title startswith "DUSA: repeating case pattern on " or Title == "DUSA - repeating case pattern" or Title startswith "DUSA - first look: ");
 // Keys the enrich playbook wrote as labels (fast path).
 let FromLabels = Inc
   | mv-expand L = Labels
