@@ -16,7 +16,8 @@ Rules and install paths for assistants helping a customer: `AGENTS.md` and `docs
 
 ## Build, test, lint
 
-- No automated tests yet. These are ARM templates and KQL; there is no build step or CI workflow.
+- ARM templates and KQL; no build step or CI workflow.
+- Tests (Node 18+, hermetic): `node --test tests/` from the repo root. `tests/playbooks/enrich-skipdomains.test.js` evaluates the enrich playbook's own SkipDomains expressions with a small interpreter. It does not prove Azure accepts every function name, so a live run in a scratch resource group is still needed after a template change. The `Defender/` tools have their own tests (`Defender/README.md`).
 - Deploy as documented in the README (the Deploy to Azure button or `az deployment group create --template-file ...`) into a scratch resource group, never a production workspace, to test a change.
 
 ## Working on this repo with Claude Code

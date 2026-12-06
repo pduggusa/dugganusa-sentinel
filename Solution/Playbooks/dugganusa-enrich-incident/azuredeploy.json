@@ -72,7 +72,7 @@
       "type": "array",
       "defaultValue": [],
       "metadata": {
-        "description": "Your own domains, never sent for lookup. Exact names or suffixes with a leading dot, lowercase, e.g. [\".contoso.com\", \"contoso.com\"]. A name matches when it equals an entry or its last two labels, with a leading dot, do. .local, .internal, .lan, .corp, .home.arpa, .localdomain and reverse-DNS names are always skipped."
+        "description": "Your own domains, never sent for lookup, e.g. [\"contoso.com\", \"internal.contoso.co.uk\"]. Each entry covers the name itself and every subdomain under it, at any depth (contoso.com also covers mail.contoso.com and a.b.mail.contoso.com, but not notcontoso.com). Case, spaces, a leading '*.' or '.', and a trailing '.' are ignored. If this check cannot complete, the playbook looks nothing up, says so on the incident, and the run ends as Failed. .local, .internal, .lan, .corp, .home.arpa, .localdomain and reverse-DNS names are always skipped."
       }
     },
     "RelatedLookbackDays": {
@@ -278,10 +278,46 @@
                 ]
               }
             },
+            "Init_skip_hits": {
+              "type": "InitializeVariable",
+              "description": "Indicator values that equal a SkipDomains entry or are a subdomain of one, at any depth. They are never looked up.",
+              "runAfter": {
+                "Init_tools": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "variables": [
+                  {
+                    "name": "SkipHits",
+                    "type": "array",
+                    "value": []
+                  }
+                ]
+              }
+            },
+            "Init_skip_key_hits": {
+              "type": "InitializeVariable",
+              "description": "DUSA-dom: group keys covered by SkipDomains. They never become tags.",
+              "runAfter": {
+                "Init_skip_hits": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "variables": [
+                  {
+                    "name": "SkipKeyHits",
+                    "type": "array",
+                    "value": []
+                  }
+                ]
+              }
+            },
             "Select_values": {
               "type": "Select",
               "runAfter": {
-                "Init_tools": [
+                "Init_skip_key_hits": [
                   "Succeeded"
                 ]
               },
@@ -294,16 +330,110 @@
                 }
               }
             },
-            "Filter_values": {
-              "type": "Query",
+            "Select_skip_domains": {
+              "type": "Select",
+              "description": "SkipDomains, normalized: lowercase, trimmed, a leading '*.' or '.' and a trailing '.' removed. An entry then covers that name and every subdomain of it, at any depth (1.9.1: before, only a value's last two labels were compared, so subdomains of internal.contoso.com or contoso.co.uk were looked up).",
               "runAfter": {
                 "Select_values": [
                   "Succeeded"
                 ]
               },
               "inputs": {
+                "from": "@parameters('SkipDomains')",
+                "select": "@if(startsWith(toLower(trim(string(item()))), '*.'), substring(toLower(trim(string(item()))), 2), if(startsWith(toLower(trim(string(item()))), '.'), substring(toLower(trim(string(item()))), 1), toLower(trim(string(item())))))"
+              }
+            },
+            "Select_skip_trailing": {
+              "type": "Select",
+              "runAfter": {
+                "Select_skip_domains": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "from": "@body('Select_skip_domains')",
+                "select": "@if(endsWith(item(), '.'), substring(item(), 0, sub(length(item()), 1)), item())"
+              }
+            },
+            "Filter_skip_domains": {
+              "type": "Query",
+              "description": "Empty entries are dropped, so a blank entry never matches everything.",
+              "runAfter": {
+                "Select_skip_trailing": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "from": "@body('Select_skip_trailing')",
+                "where": "@not(equals(item(), ''))"
+              }
+            },
+            "For_each_skip_check": {
+              "type": "Foreach",
+              "description": "SkipDomains check at any depth: for each domain value v, the normalized entries e where '.'+v ends with '.'+e (v is e, or a subdomain of e). Sequential, so the appends are ordered. If any step here does not succeed, nothing is looked up (Comment_filter_failed).",
+              "foreach": "@body('Select_values')",
+              "runAfter": {
+                "Filter_skip_domains": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "Filter_skip_entry": {
+                  "type": "Query",
+                  "runAfter": {},
+                  "inputs": {
+                    "from": "@body('Filter_skip_domains')",
+                    "where": "@and(equals(items('For_each_skip_check')?['k'], 'domain'), endsWith(concat('.', string(items('For_each_skip_check')?['v'])), concat('.', item())))"
+                  }
+                },
+                "Condition_skip_hit": {
+                  "type": "If",
+                  "runAfter": {
+                    "Filter_skip_entry": [
+                      "Succeeded"
+                    ]
+                  },
+                  "expression": {
+                    "and": [
+                      {
+                        "greater": [
+                          "@length(body('Filter_skip_entry'))",
+                          0
+                        ]
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "Append_skip_hit": {
+                      "type": "AppendToArrayVariable",
+                      "runAfter": {},
+                      "inputs": {
+                        "name": "SkipHits",
+                        "value": "@items('For_each_skip_check')?['v']"
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  }
+                }
+              }
+            },
+            "Filter_values": {
+              "type": "Query",
+              "runAfter": {
+                "For_each_skip_check": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
                 "from": "@body('Select_values')",
-                "where": "@and(not(empty(item()?['v'])), not(empty(item()?['k'])), and(not(startsWith(item()?['v'], '10.')), not(startsWith(item()?['v'], '127.')), not(startsWith(item()?['v'], '0.')), not(startsWith(item()?['v'], '169.254.')), not(startsWith(item()?['v'], '192.168.')), not(contains(createArray('172.16.', '172.17.', '172.18.', '172.19.', '172.20.', '172.21.', '172.22.', '172.23.', '172.24.', '172.25.', '172.26.', '172.27.', '172.28.', '172.29.', '172.30.', '172.31.'), take(item()?['v'], 7))), not(contains(createArray('100.64.', '100.65.', '100.66.', '100.67.', '100.68.', '100.69.', '100.70.', '100.71.', '100.72.', '100.73.', '100.74.', '100.75.', '100.76.', '100.77.', '100.78.', '100.79.', '100.80.', '100.81.', '100.82.', '100.83.', '100.84.', '100.85.', '100.86.', '100.87.', '100.88.', '100.89.', '100.90.', '100.91.', '100.92.', '100.93.', '100.94.', '100.95.', '100.96.', '100.97.', '100.98.', '100.99.'), take(item()?['v'], 7))), not(contains(createArray('100.100.', '100.101.', '100.102.', '100.103.', '100.104.', '100.105.', '100.106.', '100.107.', '100.108.', '100.109.', '100.110.', '100.111.', '100.112.', '100.113.', '100.114.', '100.115.', '100.116.', '100.117.', '100.118.', '100.119.', '100.120.', '100.121.', '100.122.', '100.123.', '100.124.', '100.125.', '100.126.', '100.127.'), take(item()?['v'], 8))), not(equals(item()?['v'], '::1')), not(startsWith(item()?['v'], 'fe80:')), not(equals(item()?['v'], '::')), not(and(contains(item()?['v'], ':'), or(startsWith(item()?['v'], 'fc'), startsWith(item()?['v'], 'fd')))), not(startsWith(item()?['v'], '::ffff:')), not(startsWith(item()?['v'], '['))), or(not(equals(item()?['k'], 'domain')), and(contains(item()?['v'], '.'), not(endsWith(item()?['v'], '.local')), not(endsWith(item()?['v'], '.internal')), not(endsWith(item()?['v'], '.lan')), not(endsWith(item()?['v'], '.corp')), not(endsWith(item()?['v'], '.home.arpa')), not(endsWith(item()?['v'], '.localdomain')), not(endsWith(item()?['v'], '.in-addr.arpa')), not(endsWith(item()?['v'], '.ip6.arpa')), equals(length(intersection(createArray(concat('.', join(skip(split(item()?['v'], '.'), max(sub(length(split(item()?['v'], '.')), 2), 0)), '.')), item()?['v']), parameters('SkipDomains'))), 0))))"
+                "where": "@and(not(empty(item()?['v'])), not(empty(item()?['k'])), and(not(startsWith(item()?['v'], '10.')), not(startsWith(item()?['v'], '127.')), not(startsWith(item()?['v'], '0.')), not(startsWith(item()?['v'], '169.254.')), not(startsWith(item()?['v'], '192.168.')), not(contains(createArray('172.16.', '172.17.', '172.18.', '172.19.', '172.20.', '172.21.', '172.22.', '172.23.', '172.24.', '172.25.', '172.26.', '172.27.', '172.28.', '172.29.', '172.30.', '172.31.'), take(item()?['v'], 7))), not(contains(createArray('100.64.', '100.65.', '100.66.', '100.67.', '100.68.', '100.69.', '100.70.', '100.71.', '100.72.', '100.73.', '100.74.', '100.75.', '100.76.', '100.77.', '100.78.', '100.79.', '100.80.', '100.81.', '100.82.', '100.83.', '100.84.', '100.85.', '100.86.', '100.87.', '100.88.', '100.89.', '100.90.', '100.91.', '100.92.', '100.93.', '100.94.', '100.95.', '100.96.', '100.97.', '100.98.', '100.99.'), take(item()?['v'], 7))), not(contains(createArray('100.100.', '100.101.', '100.102.', '100.103.', '100.104.', '100.105.', '100.106.', '100.107.', '100.108.', '100.109.', '100.110.', '100.111.', '100.112.', '100.113.', '100.114.', '100.115.', '100.116.', '100.117.', '100.118.', '100.119.', '100.120.', '100.121.', '100.122.', '100.123.', '100.124.', '100.125.', '100.126.', '100.127.'), take(item()?['v'], 8))), not(equals(item()?['v'], '::1')), not(startsWith(item()?['v'], 'fe80:')), not(equals(item()?['v'], '::')), not(and(contains(item()?['v'], ':'), or(startsWith(item()?['v'], 'fc'), startsWith(item()?['v'], 'fd')))), not(startsWith(item()?['v'], '::ffff:')), not(startsWith(item()?['v'], '['))), or(not(equals(item()?['k'], 'domain')), and(contains(item()?['v'], '.'), not(endsWith(item()?['v'], '.local')), not(endsWith(item()?['v'], '.internal')), not(endsWith(item()?['v'], '.lan')), not(endsWith(item()?['v'], '.corp')), not(endsWith(item()?['v'], '.home.arpa')), not(endsWith(item()?['v'], '.localdomain')), not(endsWith(item()?['v'], '.in-addr.arpa')), not(endsWith(item()?['v'], '.ip6.arpa')), not(contains(variables('SkipHits'), item()?['v'])))))"
               }
             },
             "Select_kept": {
@@ -566,17 +696,73 @@
                     "select": "@concat('DUSA:', item()?['verdict'])"
                   }
                 },
-                "Filter_keys": {
-                  "type": "Query",
+                "For_each_key_skip_check": {
+                  "type": "Foreach",
+                  "description": "Same SkipDomains rule for DUSA-dom: group keys: a key whose domain is an entry or a subdomain of one, at any depth, never becomes a tag.",
+                  "foreach": "@split(join(variables('KeyStrings'), '|'), '|')",
                   "runAfter": {
                     "Select_tags": [
                       "Succeeded"
                     ]
                   },
-                  "description": "Group keys, deduplicated, at most 15. A domain in SkipDomains and the /24 of a public DNS resolver never become keys.",
+                  "runtimeConfiguration": {
+                    "concurrency": {
+                      "repetitions": 1
+                    }
+                  },
+                  "actions": {
+                    "Filter_key_skip_entry": {
+                      "type": "Query",
+                      "runAfter": {},
+                      "inputs": {
+                        "from": "@body('Filter_skip_domains')",
+                        "where": "@and(startsWith(items('For_each_key_skip_check'), 'DUSA-dom:'), endsWith(concat('.', toLower(replace(items('For_each_key_skip_check'), 'DUSA-dom:', ''))), concat('.', item())))"
+                      }
+                    },
+                    "Condition_key_skip_hit": {
+                      "type": "If",
+                      "runAfter": {
+                        "Filter_key_skip_entry": [
+                          "Succeeded"
+                        ]
+                      },
+                      "expression": {
+                        "and": [
+                          {
+                            "greater": [
+                              "@length(body('Filter_key_skip_entry'))",
+                              0
+                            ]
+                          }
+                        ]
+                      },
+                      "actions": {
+                        "Append_key_skip_hit": {
+                          "type": "AppendToArrayVariable",
+                          "runAfter": {},
+                          "inputs": {
+                            "name": "SkipKeyHits",
+                            "value": "@items('For_each_key_skip_check')"
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {}
+                      }
+                    }
+                  }
+                },
+                "Filter_keys": {
+                  "type": "Query",
+                  "runAfter": {
+                    "For_each_key_skip_check": [
+                      "Succeeded"
+                    ]
+                  },
+                  "description": "Group keys, deduplicated, at most 15. A domain covered by SkipDomains (the name or any subdomain of an entry: For_each_key_skip_check) and the /24 of a public DNS resolver never become keys.",
                   "inputs": {
                     "from": "@split(join(variables('KeyStrings'), '|'), '|')",
-                    "where": "@and(not(contains(createArray('DUSA-net:1.1.1.0/24', 'DUSA-net:1.0.0.0/24', 'DUSA-net:8.8.8.0/24', 'DUSA-net:8.8.4.0/24', 'DUSA-net:9.9.9.0/24', 'DUSA-net:149.112.112.0/24', 'DUSA-net:208.67.222.0/24', 'DUSA-net:208.67.220.0/24'), item())), not(empty(item())), not(endsWith(item(), ':')), or(not(startsWith(item(), 'DUSA-dom:')), and(not(contains(parameters('SkipDomains'), replace(item(), 'DUSA-dom:', ''))), not(contains(parameters('SkipDomains'), concat('.', replace(item(), 'DUSA-dom:', '')))))))"
+                    "where": "@and(not(contains(createArray('DUSA-net:1.1.1.0/24', 'DUSA-net:1.0.0.0/24', 'DUSA-net:8.8.8.0/24', 'DUSA-net:8.8.4.0/24', 'DUSA-net:9.9.9.0/24', 'DUSA-net:149.112.112.0/24', 'DUSA-net:208.67.222.0/24', 'DUSA-net:208.67.220.0/24'), item())), not(empty(item())), not(endsWith(item(), ':')), not(contains(variables('SkipKeyHits'), item())))"
                   }
                 },
                 "Compose_keys": {
@@ -914,6 +1100,47 @@
                       }
                     }
                   }
+                }
+              }
+            },
+            "Comment_filter_failed": {
+              "type": "ApiConnection",
+              "description": "FAIL CLOSED: a step of the SkipDomains check (or anything before it) did not succeed, so nothing was looked up and nothing was sent to DugganUSA. Says so on the incident.",
+              "runAfter": {
+                "Compose_values": [
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              },
+              "inputs": {
+                "host": {
+                  "connection": {
+                    "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                  }
+                },
+                "method": "post",
+                "path": "/Incidents/Comment",
+                "body": {
+                  "incidentArmId": "@triggerBody()?['object']?['id']",
+                  "message": "<p><b>DUSA enrichment</b> (DugganUSA for Microsoft Defender): nothing looked up. The SkipDomains check did not complete, so nothing was sent to DugganUSA. Check this run's history.</p>"
+                }
+              }
+            },
+            "Terminate_filter_failed": {
+              "type": "Terminate",
+              "runAfter": {
+                "Comment_filter_failed": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "code": "SkipDomainsCheckFailed",
+                  "message": "The SkipDomains check did not complete; nothing was looked up or sent."
                 }
               }
             }

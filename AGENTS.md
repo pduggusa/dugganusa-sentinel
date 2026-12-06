@@ -86,4 +86,4 @@ Something here wrong? butterbot@dugganusa.com. Security issues: help@dugganusa.c
 
 ## Working on this repo's code
 
-ARM templates and KQL; no build step and no automated tests. Coding rules: [`.github/copilot-instructions.md`](.github/copilot-instructions.md). More detail: [`CLAUDE.md`](CLAUDE.md).
+ARM templates and KQL; no build step. Tests (Node 18+, no network): `node --test tests/` checks the enrich playbook's SkipDomains logic by evaluating the template's own expressions; `Defender/` has its own (see `Defender/README.md`). Coding rules: [`.github/copilot-instructions.md`](.github/copilot-instructions.md). More detail: [`CLAUDE.md`](CLAUDE.md).
