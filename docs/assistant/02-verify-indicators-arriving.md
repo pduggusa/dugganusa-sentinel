@@ -17,7 +17,7 @@
    | summarize count() by tostring(split(ObservableKey, ':')[0])
    ```
 
-2. Feed health (is it still polling?): run the installed hunting query **DugganUSA - What arrived (feed health)** (**Microsoft Sentinel > Threat management > Hunting**, search `DugganUSA`, **Run Query**), or paste the feed-health query from https://docs.dugganusa.com/siem/defender-xdr/#feed-health and read `HoursSinceLastTaxiiWrite`.
+2. Feed health (is it still polling?): run the installed hunting query **DUSA - What arrived (feed health)** (**Microsoft Sentinel > Threat management > Hunting**, search `DugganUSA`, **Run Query**), or paste the feed-health query from https://docs.dugganusa.com/siem/defender-xdr/#feed-health and read `HoursSinceLastTaxiiWrite`.
 
 3. Without the portal (PowerShell, read-only), list TAXII connections and count rows per source:
 

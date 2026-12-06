@@ -9,9 +9,9 @@
   "parameters": {
     "PlaybookName": {
       "type": "string",
-      "defaultValue": "DugganUSA-Report-Feed-Hit",
+      "defaultValue": "DUSA-Report-Feed-Hit",
       "metadata": {
-        "description": "Name of the Logic App playbook resource."
+        "description": "Name of the Logic App playbook resource. Default DUSA-Report-Feed-Hit (so a search for DUSA finds it). Deployed before 1.7.0? Pass DugganUSA-Report-Feed-Hit to update that playbook in place instead of creating a second one."
       }
     },
     "KeyVaultName": {

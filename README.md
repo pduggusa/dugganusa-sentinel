@@ -26,7 +26,7 @@ You need a workspace with Microsoft Sentinel enabled and a DugganUSA API key ([f
 - the **Threat intelligence - TAXII** connector for our feed, polling **once a day** and importing the **last 7 days** by default (hourly also fits a free key: each poll is one of 24 feed pulls a day for the collection, separate from your queries);
 - three hunting queries under **Hunting**: *What arrived (feed health)*, *IOC match (firewall and proxy logs)* and *New C2 in the last 6 hours*.
 
-After the first poll, open **Hunting** and run **DugganUSA - What arrived (feed health)**. It counts indicators by type with their newest arrival and highest confidence (never above 95).
+After the first poll, open **Hunting** and run **DUSA - What arrived (feed health)**. It counts indicators by type with their newest arrival and highest confidence (never above 95).
 
 Prefer the CLI? The key is a `securestring`, so the CLI prompts for it instead of taking it on the command line:
 
@@ -76,7 +76,7 @@ All three paths are in this repo: Path A in `Solution/`, Paths B (Defender for E
 
 ## What It Does
 
-- Connects Sentinel to the DugganUSA TAXII 2.1 endpoint (friendly name `DugganUSA`)
+- Connects Sentinel to the DugganUSA TAXII 2.1 endpoint (friendly name `DUSA-DugganUSA`; pass `friendlyName=DugganUSA` to keep the pre-1.7.0 name)
 - Polls once a day (default) or once an hour; those are the two values the template accepts. Both fit a free key: every key gets 24 feed pulls a day per collection, separate from its daily queries
 - Populates the `ThreatIntelIndicators` table (Sentinel's current threat-intelligence table). Indicators carry `ValidUntil` and expire on their own: IPs and URLs 30 days, domains 60, file hashes 120, re-sent while they stay listed
 - Microsoft's built-in TI-map analytic rules can use them; filter on `Confidence` for your threshold
@@ -153,15 +153,15 @@ Verified 2026-12-03 in DugganUSA's own workspace on a test incident with an obse
 
 `Solution/Analytic Rules/azuredeploy.json` installs two analytic rules and one hunting query into your workspace (one parameter: the workspace name):
 
-- **DugganUSA - working credential used from a DugganUSA IP indicator** (High, hourly). It fires on every sign-in outcome from a listed address except a rejected credential. That covers a success, a password accepted and then stopped by MFA, Conditional Access or an interruption, and any result code it does not recognize: when in doubt, it alerts (fail closed).
-- **DugganUSA - daily digest of failed sign-ins from DugganUSA IP indicators** (Informational, once a day, one alert, no row cap). It counts only the result codes that mean the credential was rejected: 50126 (bad username or password), 50053 (locked out), 50034 (no such user), 50056 (no password), 50057 (disabled), 50064 (credential validation failed) and 50128/50059 (no such tenant). The two rules use the same list, so every attempt from a listed address lands in exactly one of them.
-- **DugganUSA - retro-hunt** (hunting query, also at `Solution/Hunting Queries/dugganusa-retro-hunt.kql`). It checks which active DugganUSA IP and domain indicators already appear in the last 30 days of your sign-ins, Defender for Endpoint network events, email URLs and clicks, Windows DNS, CEF firewalls, Microsoft 365 activity and Azure activity. Tables you do not have are skipped. Run it once after connecting, then monthly.
+- **DUSA - working credential used from a DugganUSA IP indicator** (High, hourly). It fires on every sign-in outcome from a listed address except a rejected credential. That covers a success, a password accepted and then stopped by MFA, Conditional Access or an interruption, and any result code it does not recognize: when in doubt, it alerts (fail closed).
+- **DUSA - daily digest of failed sign-ins from DugganUSA IP indicators** (Informational, once a day, one alert, no row cap). It counts only the result codes that mean the credential was rejected: 50126 (bad username or password), 50053 (locked out), 50034 (no such user), 50056 (no password), 50057 (disabled), 50064 (credential validation failed) and 50128/50059 (no such tenant). The two rules use the same list, so every attempt from a listed address lands in exactly one of them.
+- **DUSA - retro-hunt** (hunting query, also at `Solution/Hunting Queries/dugganusa-retro-hunt.kql`). It checks which active DugganUSA IP and domain indicators already appear in the last 30 days of your sign-ins, Defender for Endpoint network events, email URLs and clicks, Windows DNS, CEF firewalls, Microsoft 365 activity and Azure activity. Tables you do not have are skipped. Run it once after connecting, then monthly.
 
 All three require the TAXII connector above; the sign-in rules also need Entra ID sign-in logs in the workspace. Deploying this replaces the older "sign-in attempt" rule from the Content hub solution draft, which alerted on every failure. Disable that one if you have it.
 
 ### Secrets leaked into your logs
 
-The same template installs **DugganUSA - key-shaped secret written to your logs** (hourly) and the hunting query **DugganUSA - key-shaped secrets already in your logs (30-day sweep)** (also `Solution/Hunting Queries/dugganusa-leaked-secret-sweep.kql`). Run the sweep once on install.
+The same template installs **DUSA - key-shaped secret written to your logs** (hourly) and the hunting query **DUSA - key-shaped secrets already in your logs (30-day sweep)** (also `Solution/Hunting Queries/dugganusa-leaked-secret-sweep.kql`). Run the sweep once on install.
 
 They look for keys and tokens in recognized formats in the tables where they usually end up: Azure diagnostics, Syslog, Windows and Defender process command lines, CEF firewall logs, Azure activity, Application Insights, Functions, App Service, Container Apps, AKS and IIS. The formats are AWS access keys, GitHub tokens, Slack tokens, Stripe live keys, Anthropic, OpenAI and Google API keys, npm tokens, Azure storage account keys and SAS signatures, PEM private keys, DugganUSA keys, JWTs and opaque bearer tokens.
 
@@ -185,6 +185,8 @@ az deployment group create \
 ```
 
 As of 1.6.1 the key is read from your Key Vault (`KeyVaultName`, `SecretName`) with the playbook's managed identity, the same way as the enrich playbook. Earlier versions stored it in the workflow definition, where anyone with read access to the Logic App could see it. **If you deployed report-hit before 1.6.1, rotate that key and redeploy.**
+
+As of 1.7.0 the default Logic App name is `DUSA-Report-Feed-Hit`. If you deployed before 1.7.0, pass `PlaybookName=DugganUSA-Report-Feed-Hit` so the redeploy updates your existing playbook instead of creating a second one.
 
 **Privacy:** the playbook maps **only** indicator entity values (IP `Address`, URL `Url`) into the report — never Account, Host, Mailbox, or any victim-side entity.
 

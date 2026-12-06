@@ -62,7 +62,7 @@ Sentinel re-writes every active indicator every 7 to 10 days, so look back 14 da
 ## Fixed values
 
 - TAXII API root: `https://analytics.dugganusa.com/api/v1/taxii/`, collection `dugganusa-threat-intel`. Auth: any username, the API key as the password. (Pre-1.4.0 root `/api/v1/stix-feed/taxii2` with collection `dugganusa-threats` still works for existing setups.)
-- Connector friendly name from the template: `DugganUSA`.
+- Connector friendly name from the template: `DUSA-DugganUSA` (`DugganUSA` before 1.7.0; both match the queries). Everything the templates create is named `DUSA - ...` (display names) or `DUSA-...` (resource names), so a search for DUSA in Automation, Analytics and Logic Apps finds it.
 - Free key: https://analytics.dugganusa.com/stix/register. Plans and quotas: https://analytics.dugganusa.com/pricing (live; do not quote prices from memory).
 - REST API base `https://analytics.dugganusa.com`, auth `Authorization: Bearer <key>` header, never `?api_key=`.
 

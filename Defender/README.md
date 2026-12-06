@@ -60,7 +60,7 @@ Register at [analytics.dugganusa.com/stix/register](https://analytics.dugganusa.
 ## Path A: Sentinel in the Defender portal
 
 1. Connect the feed: [Microsoft Sentinel quickstart](https://docs.dugganusa.com/siem/sentinel/). The
-   friendly name you choose becomes the Source in Intel explorer (we use `DugganUSA`; any name containing
+   friendly name you choose becomes the Source in Intel explorer (our template uses `DUSA-DugganUSA`, `DugganUSA` before 1.7.0; any name containing
    "DugganUSA" works with these queries, and they also match our STIX identity if you rename it).
 2. Check it in **Threat intelligence > Intel explorer**: filter Source to your friendly name, or search a value.
    Each indicator shows its type, pattern, tags, threat type, confidence (we cap at 95) and valid from/until.
