@@ -545,7 +545,7 @@
                         "headers": {
                           "Authorization": "@{concat('Bearer ', body('Get_DugganUSA_key')?['value'])}",
                           "Accept": "application/json",
-                          "User-Agent": "DUSA-Enrich-Incident/1.9.0"
+                          "User-Agent": "DUSA-Enrich-Incident/1.9.1"
                         },
                         "retryPolicy": {
                           "type": "fixed",

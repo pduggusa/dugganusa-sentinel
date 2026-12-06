@@ -297,7 +297,7 @@
                         "uri": "@parameters('FeedHitUrl')",
                         "headers": {
                           "Content-Type": "application/json",
-                          "User-Agent": "DUSA-Report-Hit/1.9.0",
+                          "User-Agent": "DUSA-Report-Hit/1.9.1",
                           "Authorization": "@{concat('Bearer ', body('Get_DugganUSA_key')?['value'])}"
                         },
                         "body": {

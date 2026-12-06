@@ -2,6 +2,24 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.9.1] - 2026-12-06
+
+Two fixes. Nothing to change in saved parameter files; redeploy the playbooks and re-save any hunting query or rule you copied by hand.
+
+### Fixed — revoked indicators never match
+- On 2026-12-06 we revoked 429 indicators, among them `www.microsoft.com` and `privacy.microsoft.com`. A revoked indicator stays in `ThreatIntelIndicators` with `IsActive` false. Our queries only checked `IsDeleted`, so they still matched those rows.
+- These now keep only `IsActive == true` (after taking the latest row per indicator): `Solution/Playbooks/dugganusa-first-look/azuredeploy.json`, `Solution/Playbooks/dugganusa-report-hit/azuredeploy.json`, `Solution/Analytic Rules/dusa-repeating-case-pattern.json`, and the hunting queries `dugganusa-ioc-match.kql`, `dugganusa-new-c2.kql` and `dugganusa-repeating-case-pattern.kql`, plus the copies of ioc-match and new-c2 that the connector template installs (`Solution/Data Connectors/dugganusa-taxii-connector.json`).
+- Queries that only count what arrived (what-arrived, the readiness check, card 02) still count every row, and now say that revoked rows show `IsActive` false. AGENTS.md and the Defender README say the same for anyone writing their own hunt.
+
+### Fixed — SkipDomains covers subdomains at any depth, and fails closed
+- In 1.9.0 `DUSA-Enrich-Incident` compared only the last two parts of a name with `SkipDomains`. An entry like `internal.contoso.com` or `contoso.co.uk` did not cover `vpn.internal.contoso.com` or `shop.contoso.co.uk`, so those were looked up.
+- Now each entry covers the name itself and every subdomain under it, however deep (`contoso.com` covers `a.b.mail.contoso.com`, not `notcontoso.com`). Entries ignore case, spaces, a leading `*.` or `.`, and a trailing `.`; blank entries are dropped. Names from the incident get the same clean-up (case, spaces, one trailing `.`), so `vpn.internal.contoso.com.` is caught too. The same rule keeps those domains out of the `DUSA-dom:` labels.
+- If the check cannot finish, the playbook looks nothing up, sends nothing to DugganUSA, writes "nothing looked up" on the incident, and the run ends as Failed.
+- New: `node --test tests/` runs the template's own SkipDomains expressions against these cases, with no network.
+
+### Changed
+- `User-Agent` is now `DUSA-Enrich-Incident/1.9.1` and `DUSA-Report-Hit/1.9.1`.
+
 ## [1.9.0] - 2026-12-06
 
 The core pack stays fixed logic; AI moves to the optional DUSA AI Pack for Pro and Enterprise. **Breaking:** `DUSA-Enrich-Incident` no longer takes the Azure OpenAI parameters: drop them from saved parameter files before redeploying.

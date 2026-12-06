@@ -262,8 +262,8 @@ As of 1.7.0 the default Logic App name is `DUSA-Report-Feed-Hit`. If you deploye
 Everything that reaches DugganUSA from this pack, and nothing else:
 
 - **The TAXII connector** pulls the feed with your key. We see your key's requests, as for any feed client.
-- **`DUSA-Enrich-Incident`** sends one lookup per indicator: a public IP, a domain (for a URL, only its host) or a file hash, with your key and the header `User-Agent: DUSA-Enrich-Incident/1.9.0`.
-- **`DUSA-Report-Feed-Hit`** (opt-in) sends only values that exactly match a DugganUSA indicator (above), with your key and `User-Agent: DUSA-Report-Hit/1.9.0`.
+- **`DUSA-Enrich-Incident`** sends one lookup per indicator: a public IP, a domain (for a URL, only its host) or a file hash, with your key and the header `User-Agent: DUSA-Enrich-Incident/1.9.1`.
+- **`DUSA-Report-Feed-Hit`** (opt-in) sends only values that exactly match a DugganUSA indicator (above), with your key and `User-Agent: DUSA-Report-Hit/1.9.1`.
 - **`DUSA-First-Look`**, the analytic rules, the repeating-pattern rule and the related-cases search make **no** calls to DugganUSA. They read only your workspace.
 
 The `User-Agent` names the playbook and its version, so we can count how many calls each playbook version makes (our own adoption numbers). It carries nothing about your tenant. We need it because Microsoft's partner usage attribution (the `pid-` deployments) is not shared with partners: we cannot see who deployed a template or how many times.
