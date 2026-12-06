@@ -12,6 +12,7 @@ Short cards an AI assistant (GitHub Copilot, Microsoft 365 Copilot, Security Cop
 | [06-msp-many-tenants.md](06-msp-many-tenants.md) | MSPs: one Enterprise subscription, one connection per client workspace |
 | [07-troubleshooting.md](07-troubleshooting.md) | 401, 429, duplicate connector, zero rows |
 | [08-moving-to-the-defender-portal.md](08-moving-to-the-defender-portal.md) | Sentinel's move to the Defender portal |
+| [defender-only-graph.md](defender-only-graph.md) | Design only, not built: related cases on Defender XDR without Sentinel (Microsoft Graph) |
 | [security-copilot-prompts.md](security-copilot-prompts.md) | Paste-ready prompts (not a plugin) |
 
 Facts in these cards come from the docs at https://docs.dugganusa.com/siem/. If a card and the docs disagree, the docs win; tell us at butterbot@dugganusa.com.

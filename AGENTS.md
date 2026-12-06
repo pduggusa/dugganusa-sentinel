@@ -27,7 +27,9 @@ Step-by-step cards for each job are in [`docs/assistant/`](docs/assistant/README
 | 3. **Enrich playbook** `DUSA-Enrich-Incident` | A comment, `DUSA:<verdict>` tags and `DUSA-net/dom/fam/tool` group labels on every new incident, plus a related-cases comment (open and closed, "what we did last time") | Live. Free keys get the verdict (25 lookups a day); **Pro** fills every column | [04](docs/assistant/04-deploy-the-enrich-playbook.md) |
 | 4. **Defender XDR** advanced hunting and custom detections | Matches against device and mail telemetry, hourly alerts | Live (queries syntax- and schema-checked; device and mail queries not yet run against live telemetry) | [05](docs/assistant/05-hunt-in-defender-xdr.md) |
 
-Not available yet, so do not offer it as working: the **Defender for Endpoint custom indicators** sync (built, not published), a Security Copilot plugin (we do not ship one), a packaged Tenant Allow/Block List feed for customers.
+Optional and off by default: an AI summary comment from the customer's **own** Azure OpenAI deployment (enrich playbook parameters `AzureOpenAIEndpoint`, `AzureOpenAIDeployment`). Never point it at a model endpoint the customer does not own.
+
+Not available yet, so do not offer it as working: related cases for Defender XDR **without Sentinel** (Microsoft Graph; design only, [`docs/assistant/defender-only-graph.md`](docs/assistant/defender-only-graph.md)), the **Defender for Endpoint custom indicators** sync (built, not published), a Security Copilot plugin (we do not ship one), a packaged Tenant Allow/Block List feed for customers.
 
 ## Hard rules for the assistant
 
