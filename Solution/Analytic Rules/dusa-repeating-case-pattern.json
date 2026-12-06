@@ -17,7 +17,7 @@
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "true (default): include Microsoft's partner usage attribution, an empty deployment named pid-fe74c0da-cee3-4600-93fe-5a5423e61145 (the same one as the analytic rules template) that tells Microsoft these resources came from a DugganUSA template. It deploys nothing and sends DugganUSA none of your data. false: leave it out."
+        "description": "true (default): include Microsoft's partner usage attribution, an empty deployment named pid-85e1db46-d8f1-4a44-ac1c-da9a13e4e6dc (its own ID; the analytic rules template has a different one) that tells Microsoft these resources came from a DugganUSA template. It deploys nothing and sends DugganUSA none of your data. false: leave it out."
       }
     }
   },

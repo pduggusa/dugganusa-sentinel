@@ -67,7 +67,7 @@
       "type": "bool",
       "defaultValue": true,
       "metadata": {
-        "description": "true (default): include Microsoft's partner usage attribution, an empty deployment named pid-d1e6d6eb-ee9a-44ea-89c7-e438b9afb7f7 (the same one as the enrich playbook) that tells Microsoft these resources came from a DugganUSA template. It deploys nothing and sends DugganUSA none of your data. false: leave it out."
+        "description": "true (default): include Microsoft's partner usage attribution, an empty deployment named pid-644f456e-c57f-4471-ab1d-d6f590ef813c (its own ID; the enrich playbook has a different one) that tells Microsoft these resources came from a DugganUSA template. It deploys nothing and sends DugganUSA none of your data. false: leave it out."
       }
     }
   },

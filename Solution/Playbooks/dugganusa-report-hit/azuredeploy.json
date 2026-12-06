@@ -3,7 +3,7 @@
   "contentVersion": "1.0.0.0",
   "metadata": {
     "title": "DugganUSA \u2014 Report Feed Hit (Liveness Axis)",
-    "description": "Microsoft Sentinel playbook. When an incident contains an indicator that matches the DugganUSA feed, report the hit back to POST /api/v1/feed/hit so the LIVENESS validation axis (/api/v1/feed-efficacy) reflects that our published indicators fire on real traffic. PRIVACY CONTRACT: this playbook sends ONLY indicator entity VALUES (IP / URL / DNS / FileHash) plus action/direction/count \u2014 never Account, Host, Mailbox, or any victim-side entity. The platform also drops any victim-side field server-side and reports it back as `stripped`.",
+    "description": "Microsoft Sentinel playbook (opt-in). When an incident is created, it reports back to POST /api/v1/feed/hit which DugganUSA indicators appeared in it, so the LIVENESS axis (/api/v1/feed-efficacy) reflects that our published indicators fire on real traffic. PRIVACY FILTER (1.8.1): before anything is sent, the playbook runs one Log Analytics query in YOUR workspace with its managed identity (Log Analytics Reader) and keeps only the incident's IP and URL entity values that exactly match a DugganUSA indicator in ThreatIntelIndicators (Source containing FeedSourceName, or the DugganUSA STIX identity): an IP must equal the indicator's value, a URL must equal the indicator URL character for character. Private, loopback, link-local, CGNAT (100.64.0.0/10), documentation, multicast and reserved addresses, IPv6 ULA and link-local, and public DNS resolvers (IPv4 and IPv6, compared as addresses, not text) are dropped unconditionally, also as URL hosts (bracketed IPv6 included). What is sent is the matched indicator value as it appears in the DugganUSA feed, plus action/direction/count; never Account, Host, Mailbox or any other entity. If nothing matches, or the query fails, nothing is sent. Versions 1.8.0 and earlier sent every IP and URL entity on the incident: redeploy this version.",
     "author": "DugganUSA LLC"
   },
   "parameters": {
@@ -12,6 +12,35 @@
       "defaultValue": "DUSA-Report-Feed-Hit",
       "metadata": {
         "description": "Name of the Logic App playbook resource. Default DUSA-Report-Feed-Hit (so a search for DUSA finds it). Deployed before 1.7.0? Pass DugganUSA-Report-Feed-Hit to update that playbook in place instead of creating a second one."
+      }
+    },
+    "WorkspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Microsoft Sentinel (Log Analytics) workspace in this resource group, the one the DugganUSA TAXII connector writes to. The playbook queries its ThreatIntelIndicators table so that only values that are DugganUSA indicators are reported (new in 1.8.1, required)."
+      }
+    },
+    "FeedSourceName": {
+      "type": "string",
+      "defaultValue": "DugganUSA",
+      "metadata": {
+        "description": "Text contained in the Source of the DugganUSA indicators (the TAXII connection's friendly name). Default DugganUSA, which matches both DUSA-DugganUSA and the older DugganUSA. Indicators carrying the DugganUSA STIX identity match either way."
+      }
+    },
+    "IndicatorLookbackDays": {
+      "type": "int",
+      "defaultValue": 30,
+      "minValue": 1,
+      "maxValue": 365,
+      "metadata": {
+        "description": "How many days of ThreatIntelIndicators to match against. Default 30. A value that is not a DugganUSA indicator in this window is never sent."
+      }
+    },
+    "GrantResponderRole": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "true (default): give the playbook's identity Log Analytics Reader on the workspace (to match entities against DugganUSA indicators) and Key Vault Secrets User on the one secret (to read the key). Same name as in the enrich playbook. Needs Owner or User Access Administrator. false: the template creates no role assignments, and an admin must grant both roles to the playbook's managed identity by hand; without Log Analytics Reader the query fails and nothing is sent."
       }
     },
     "KeyVaultName": {
@@ -93,6 +122,18 @@
             "SecretName": {
               "type": "String",
               "defaultValue": "[parameters('SecretName')]"
+            },
+            "WorkspaceId": {
+              "type": "String",
+              "defaultValue": "[reference(resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName')), '2022-10-01').customerId]"
+            },
+            "FeedSourceName": {
+              "type": "String",
+              "defaultValue": "[parameters('FeedSourceName')]"
+            },
+            "IndicatorLookbackDays": {
+              "type": "Int",
+              "defaultValue": "[parameters('IndicatorLookbackDays')]"
             }
           },
           "triggers": {
@@ -144,7 +185,7 @@
                 "path": "/entities/url"
               }
             },
-            "Select_IP_hits": {
+            "Select_IP_values": {
               "type": "Select",
               "runAfter": {
                 "Entities_-_Get_URLs": [
@@ -152,106 +193,153 @@
                   "Failed"
                 ]
               },
-              "description": "Map ONLY the indicator value from each IP entity \u2014 no host/account/victim fields.",
+              "description": "Candidate IP values. Nothing here leaves the tenant: only values the workspace query confirms as DugganUSA indicators are sent.",
               "inputs": {
                 "from": "@coalesce(body('Entities_-_Get_IPs')?['IPs'], json('[]'))",
-                "select": {
-                  "indicator": "@item()?['Address']",
-                  "action": "alerted",
-                  "direction": "inbound",
-                  "count": 1
-                }
+                "select": "@item()?['Address']"
               }
             },
-            "Select_URL_hits": {
+            "Select_URL_values": {
               "type": "Select",
               "runAfter": {
-                "Select_IP_hits": [
+                "Select_IP_values": [
                   "Succeeded"
                 ]
               },
-              "description": "Map ONLY the indicator value from each URL entity.",
+              "description": "Candidate URL values. Nothing here leaves the tenant: only URLs that exactly equal a DugganUSA indicator URL are sent.",
               "inputs": {
                 "from": "@coalesce(body('Entities_-_Get_URLs')?['URLs'], json('[]'))",
-                "select": {
-                  "indicator": "@item()?['Url']",
-                  "action": "alerted",
-                  "direction": "inbound",
-                  "count": 1
-                }
+                "select": "@item()?['Url']"
               }
             },
-            "Compose_hits": {
-              "type": "Compose",
-              "runAfter": {
-                "Select_URL_hits": [
-                  "Succeeded"
-                ]
-              },
-              "inputs": "@union(body('Select_IP_hits'), body('Select_URL_hits'))"
-            },
-            "Condition_have_indicators": {
+            "Condition_have_candidates": {
               "type": "If",
               "runAfter": {
-                "Compose_hits": [
+                "Select_URL_values": [
                   "Succeeded"
                 ]
               },
+              "description": "No IP or URL entities: no query and nothing sent.",
               "expression": {
                 "and": [
                   {
                     "greater": [
-                      "@length(outputs('Compose_hits'))",
+                      "@add(length(body('Select_IP_values')), length(body('Select_URL_values')))",
                       0
                     ]
                   }
                 ]
               },
               "actions": {
-                "Report_feed_hit": {
+                "Query_DugganUSA_matches": {
                   "type": "Http",
+                  "description": "One Log Analytics query against your own workspace with the playbook's managed identity (Log Analytics Reader). Keeps only IP and URL values that exactly match a DugganUSA indicator in ThreatIntelIndicators and drops private, loopback, link-local, CGNAT, documentation, multicast and reserved addresses and public DNS resolvers. Runs inside your tenant; nothing is sent to DugganUSA by this step.",
                   "inputs": {
                     "method": "POST",
-                    "uri": "@parameters('FeedHitUrl')",
+                    "uri": "https://api.loganalytics.io/v1/workspaces/@{parameters('WorkspaceId')}/query",
                     "headers": {
-                      "Content-Type": "application/json",
-                      "Authorization": "@{concat('Bearer ', body('Get_DugganUSA_key')?['value'])}"
+                      "Content-Type": "application/json"
                     },
                     "body": {
-                      "consumer_kind": "sentinel",
-                      "hits": "@outputs('Compose_hits')"
-                    }
-                  },
-                  "runAfter": {
-                    "Get_DugganUSA_key": [
-                      "Succeeded"
-                    ]
-                  },
-                  "runtimeConfiguration": {
-                    "secureData": {
-                      "properties": [
-                        "inputs"
-                      ]
+                      "query": "let lookback = @{parameters('IndicatorLookbackDays')}d;\nlet src = base64_decode_tostring(\"@{base64(parameters('FeedSourceName'))}\");\nlet dugganusa_identity = \"identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d\";\nlet ips_in = todynamic(base64_decode_tostring(\"@{base64(string(body('Select_IP_values')))}\"));\nlet urls_in = todynamic(base64_decode_tostring(\"@{base64(string(body('Select_URL_values')))}\"));\nlet v4_never = dynamic([\"0.0.0.0/8\",\"10.0.0.0/8\",\"100.64.0.0/10\",\"127.0.0.0/8\",\"169.254.0.0/16\",\"172.16.0.0/12\",\"192.0.0.0/24\",\"192.0.2.0/24\",\"192.168.0.0/16\",\"198.18.0.0/15\",\"198.51.100.0/24\",\"203.0.113.0/24\",\"224.0.0.0/4\",\"240.0.0.0/4\"]);\nlet v6_never = dynamic([\"::/127\",\"::ffff:0:0/96\",\"64:ff9b::/96\",\"100::/64\",\"2001:db8::/32\",\"fc00::/7\",\"fe80::/10\",\"ff00::/8\",\"2606:4700:4700::1111/128\",\"2606:4700:4700::1001/128\",\"2001:4860:4860::8888/128\",\"2001:4860:4860::8844/128\",\"2620:fe::fe/128\",\"2620:fe::9/128\"]);\nlet resolvers = dynamic([\"1.1.1.1\",\"1.0.0.1\",\"8.8.8.8\",\"8.8.4.4\",\"9.9.9.9\",\"149.112.112.112\",\"208.67.222.222\",\"208.67.220.220\"]);\nlet sendable = (v:string) {\n    iff(v in (resolvers), false, iff(isnotnull(parse_ipv4(v)) and v matches regex \"^\\\\d{1,3}(\\\\.\\\\d{1,3}){3}$\", not(ipv4_is_in_any_range(v, v4_never)),\n        iff(v matches regex \"^[0-9a-f:.]+$\" and v contains \":\", not(ipv6_is_in_any_range(v, v6_never)), false)))\n};\nlet IpIn = print v = ips_in\n    | mv-expand v to typeof(string)\n    | extend v = tolower(trim(\"\\\\s+\", v))\n    | where isnotempty(v) and sendable(v)\n    | distinct v;\nlet UrlIn = print u = urls_in\n    | mv-expand u to typeof(string)\n    | where isnotempty(u)\n    | extend h = tolower(trim(\"[\\\\[\\\\]]\", tostring(parse_url(u).Host)))\n    | where isempty(h) or not(h matches regex \"^[0-9a-f:.]+$\") or sendable(h)\n    | distinct u;\nlet ip_list = toscalar(IpIn | summarize make_set(v));\nlet url_list = toscalar(UrlIn | summarize make_set(u));\nlet Ours = ThreatIntelIndicators\n    | where TimeGenerated > ago(lookback)\n    | where ObservableKey in (\"ipv4-addr:value\", \"ipv6-addr:value\", \"url:value\")\n    | where tolower(tostring(ObservableValue)) in (ip_list) or tostring(ObservableValue) in (url_list)\n    | where SourceSystem contains src or tostring(Data.created_by_ref) == dugganusa_identity\n    | summarize arg_max(TimeGenerated, *) by Id\n    | where IsDeleted == false\n    | project ObservableKey, Value = tostring(ObservableValue);\nunion\n    (IpIn | join kind=inner (Ours | where ObservableKey != \"url:value\" | extend v = tolower(Value)) on v | project Kind = \"ip\", Indicator = v),\n    (UrlIn | join kind=inner (Ours | where ObservableKey == \"url:value\" | extend u = Value) on u | project Kind = \"url\", Indicator = u)\n| distinct Kind, Indicator\n| take 100\n"
+                    },
+                    "authentication": {
+                      "type": "ManagedServiceIdentity",
+                      "audience": "https://api.loganalytics.io"
+                    },
+                    "retryPolicy": {
+                      "type": "fixed",
+                      "count": 2,
+                      "interval": "PT10S"
                     }
                   }
                 },
-                "Get_DugganUSA_key": {
-                  "type": "Http",
-                  "runtimeConfiguration": {
-                    "secureData": {
-                      "properties": [
-                        "inputs",
-                        "outputs"
-                      ]
+                "Select_hits": {
+                  "type": "Select",
+                  "runAfter": {
+                    "Query_DugganUSA_matches": [
+                      "Succeeded"
+                    ]
+                  },
+                  "description": "Only rows the query returned: values that are DugganUSA indicators, as the feed spells them.",
+                  "inputs": {
+                    "from": "@coalesce(body('Query_DugganUSA_matches')?['tables']?[0]?['rows'], json('[]'))",
+                    "select": {
+                      "indicator": "@item()?[1]",
+                      "action": "alerted",
+                      "direction": "inbound",
+                      "count": 1
+                    }
+                  }
+                },
+                "Condition_have_hits": {
+                  "type": "If",
+                  "runAfter": {
+                    "Select_hits": [
+                      "Succeeded"
+                    ]
+                  },
+                  "expression": {
+                    "and": [
+                      {
+                        "greater": [
+                          "@length(body('Select_hits'))",
+                          0
+                        ]
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "Report_feed_hit": {
+                      "type": "Http",
+                      "inputs": {
+                        "method": "POST",
+                        "uri": "@parameters('FeedHitUrl')",
+                        "headers": {
+                          "Content-Type": "application/json",
+                          "User-Agent": "DUSA-Report-Hit/1.8.1",
+                          "Authorization": "@{concat('Bearer ', body('Get_DugganUSA_key')?['value'])}"
+                        },
+                        "body": {
+                          "consumer_kind": "sentinel",
+                          "hits": "@body('Select_hits')"
+                        }
+                      },
+                      "runAfter": {
+                        "Get_DugganUSA_key": [
+                          "Succeeded"
+                        ]
+                      },
+                      "runtimeConfiguration": {
+                        "secureData": {
+                          "properties": [
+                            "inputs"
+                          ]
+                        }
+                      }
+                    },
+                    "Get_DugganUSA_key": {
+                      "type": "Http",
+                      "runtimeConfiguration": {
+                        "secureData": {
+                          "properties": [
+                            "inputs",
+                            "outputs"
+                          ]
+                        }
+                      },
+                      "inputs": {
+                        "method": "GET",
+                        "uri": "@{parameters('VaultBase')}secrets/@{parameters('SecretName')}?api-version=7.4",
+                        "authentication": {
+                          "type": "ManagedServiceIdentity",
+                          "audience": "https://vault.azure.net"
+                        }
+                      }
                     }
                   },
-                  "inputs": {
-                    "method": "GET",
-                    "uri": "@{parameters('VaultBase')}secrets/@{parameters('SecretName')}?api-version=7.4",
-                    "authentication": {
-                      "type": "ManagedServiceIdentity",
-                      "audience": "https://vault.azure.net"
-                    }
+                  "else": {
+                    "actions": {}
                   }
                 }
               },
@@ -291,6 +379,7 @@
       }
     },
     {
+      "condition": "[parameters('GrantResponderRole')]",
       "type": "Microsoft.Authorization/roleAssignments",
       "apiVersion": "2022-04-01",
       "scope": "[concat('Microsoft.KeyVault/vaults/', parameters('KeyVaultName'), '/secrets/', parameters('SecretName'))]",
@@ -301,6 +390,21 @@
       ],
       "properties": {
         "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')]",
+        "principalId": "[reference(resourceId('Microsoft.Logic/workflows', parameters('PlaybookName')), '2019-05-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "condition": "[parameters('GrantResponderRole')]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[concat('Microsoft.OperationalInsights/workspaces/', parameters('WorkspaceName'))]",
+      "name": "[guid(resourceGroup().id, parameters('WorkspaceName'), parameters('PlaybookName'), 'log-analytics-reader')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Logic/workflows', parameters('PlaybookName'))]"
+      ],
+      "properties": {
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '73c42c96-874c-492b-b04d-ab87d138a893')]",
         "principalId": "[reference(resourceId('Microsoft.Logic/workflows', parameters('PlaybookName')), '2019-05-01', 'full').identity.principalId]",
         "principalType": "ServicePrincipal"
       }
@@ -320,5 +424,10 @@
       }
     }
   ],
-  "outputs": {}
+  "outputs": {
+    "roles": {
+      "type": "string",
+      "value": "[if(parameters('GrantResponderRole'), 'granted: Log Analytics Reader on the workspace and Key Vault Secrets User on the secret', 'not granted (GrantResponderRole=false): grant the playbook identity Log Analytics Reader on the workspace and Key Vault Secrets User on the secret, or nothing is reported')]"
+    }
+  }
 }

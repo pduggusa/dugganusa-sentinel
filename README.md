@@ -13,7 +13,7 @@
 
 **You do you. I do me. We share contexts.**
 
-Your Sentinel workspace keeps its data. The connector pulls the DugganUSA Feed over TAXII 2.1 and shares nothing back unless you deploy the optional `dugganusa-report-hit` playbook, which sends only the matched indicator value (see [Reporting hits](#reporting-hits-liveness-axis)).
+Your Sentinel workspace keeps its data. The connector pulls the DugganUSA Feed over TAXII 2.1 and shares nothing back unless you deploy the optional `dugganusa-report-hit` playbook. From 1.8.1 that playbook sends only values that exactly match a DugganUSA indicator in your own workspace; **versions up to 1.8.0 sent every IP and URL on the incident, so redeploy it** (see [Reporting hits](#reporting-hits-liveness-axis)). What reaches us from any playbook: [What we see](#what-we-see).
 
 **Ingest the DugganUSA Feed into Microsoft Sentinel via TAXII 2.1. One-click deploy.** Corpus size: [live counts](https://analytics.dugganusa.com/api/v1/search/stats).
 
@@ -43,7 +43,7 @@ az deployment group create \
 
 ## Microsoft partner usage attribution
 
-These templates include Microsoft's partner usage attribution: it tells Microsoft that resources were deployed from a DugganUSA template, so Microsoft can credit us. We do not receive your usage data. It is one empty deployment in your resource group named `pid-<GUID>`; it creates nothing and costs nothing. To turn it off, deploy with `EnableUsageAttribution=false` (every template has the parameter), or delete the `pid-...` deployment from the template before you deploy.
+These templates include Microsoft's partner usage attribution: it tells Microsoft that resources were deployed from a DugganUSA template, so Microsoft can credit us. Microsoft does not share these attribution records or counts with partners: DugganUSA cannot see who deployed a template or how many times, and we do not receive your usage data. It is one empty deployment in your resource group named `pid-<GUID>`; it creates nothing and costs nothing. To turn it off, deploy with `EnableUsageAttribution=false` (every template has the parameter), or delete the `pid-...` deployment from the template before you deploy.
 
 Microsoft's notice, as Microsoft words it: "When you deploy this template, Microsoft can identify the installation of DugganUSA LLC software with the deployed Azure resources. Microsoft can correlate these resources used to support the software. Microsoft collects this information to provide the best experiences with their products and to operate their business. The data is collected and governed by Microsoft's privacy policies, located at https://www.microsoft.com/trustcenter." ([Microsoft Learn: Azure customer usage attribution](https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-partner-customer-usage-attribution))
 
@@ -72,7 +72,7 @@ The DugganUSA feed now exposes **four live, no-auth validation endpoints** so yo
 - **Accuracy** — [`/api/v1/spamhaus-validation`](https://analytics.dugganusa.com/api/v1/spamhaus-validation): Spamhaus independently corroborates our first-hand contributions.
 - **Liveness** — [`/api/v1/feed-efficacy`](https://analytics.dugganusa.com/api/v1/feed-efficacy): opt-in consumer reports of when our indicators actually fire on real traffic — proof the feed is operationally live, not just large.
 
-As a feed consumer, you can report hits to the liveness axis with the included `dugganusa-report-hit` playbook (see below) — privacy-preserving, only the matched indicator is sent, never victim data.
+As a feed consumer, you can report hits to the liveness axis with the included `dugganusa-report-hit` playbook (see below) — only values that are DugganUSA indicators are sent, never victim data. (Correction: versions up to 1.8.0 sent every IP and URL entity on the incident, not only matched indicators. Fixed in 1.8.1; redeploy.)
 
 Feed depth also grew with **OSV malicious-package feeds (npm + PyPI)** and **daily GitHub Hunt detections**, drawn from 15 external feed sources plus our own first-hand telemetry.
 
@@ -144,7 +144,7 @@ Before you click: put your DugganUSA key in a Key Vault (Azure RBAC permission m
 
 Modes: `comment-only`, `tag-only` (default), `tag-and-raise`. A **Free** key gets the verdict for up to 25 lookups a day (the other columns stay blank); a **Pro** key fills every column, including *What it did* (what an IP did at our edge) and *Tooling* (whether its requests match a public tool or exploit repository; shared recon paths never count as a match).
 
-The playbook reads your key from **your own Key Vault** with its managed identity, so the key is never in the workflow definition or its run history. Use a vault in the same resource group with **Azure RBAC** enabled. The template grants the playbook **Key Vault Secrets User** on it. Pass `DugganUSAKey` once to have the deployment write the secret, or leave it out if `SecretName` already exists.
+The playbook reads your key from **your own Key Vault** with its managed identity, so the key is never in the workflow definition or its run history. Use a vault in the same resource group with **Azure RBAC** enabled. With `GrantResponderRole=true` (default) the template grants the playbook **Key Vault Secrets User** on that one secret; with `false`, grant it yourself. Pass `DugganUSAKey` once to have the deployment write the secret, or leave it out if `SecretName` already exists.
 
 ```bash
 az deployment group create -g <rg-with-your-workspace> \
@@ -156,7 +156,7 @@ az deployment group create -g <rg-with-your-workspace> \
 
 **What leaves your tenant:** public IP addresses, file hashes, and domain names (for a URL, only its host: never its path, query string or fragment). These are never sent: private and reserved addresses (RFC 1918, loopback, link-local, 100.64.0.0/10, IPv6 ULA and link-local), single-label names, internal suffixes (.local, .internal, .lan, .corp, .home.arpa, .localdomain, reverse DNS), and anything you list in `SkipDomains` (your own domains). Accounts, hosts and mailboxes are never read.
 
-The deployment also creates the automation rule **DUSA - enrich new incidents** (trigger **When incident is created**, no conditions, action **Run playbook > DUSA-Enrich-Incident**); set `CreateAutomationRule=false` to attach it yourself. Sentinel needs the **Microsoft Sentinel Automation Contributor** role on the playbook's resource group: the template grants it when you pass `SentinelServicePrincipalObjectId` (the object ID of the **Azure Security Insights** service principal, looked up in the CLI line above); otherwise grant it in **Automation > Manage playbook permissions**. The template gives the playbook's managed identity **Microsoft Sentinel Responder** on the same resource group so it can comment and tag; set `GrantResponderRole=false` if you assign roles yourself. Logic Apps bills each run (Consumption plan); the automation rule does not run anything else. If Sentinel already has this permission on the resource group (you used **Manage playbook permissions** before), leave `SentinelServicePrincipalObjectId` empty: granting it twice fails the deployment with `RoleAssignmentExists`. Look Sentinel up by its app ID `98785600-1bb7-4fb9-b9fa-19afe2c8a360`, not by name: several apps in a tenant can be called "Azure Security Insights".
+The deployment also creates the automation rule **DUSA - enrich new incidents** (trigger **When incident is created**, no conditions, action **Run playbook > DUSA-Enrich-Incident**); set `CreateAutomationRule=false` to attach it yourself. Sentinel needs the **Microsoft Sentinel Automation Contributor** role on the playbook's resource group: the template grants it when you pass `SentinelServicePrincipalObjectId` (the object ID of the **Azure Security Insights** service principal, looked up in the CLI line above); otherwise grant it in **Automation > Manage playbook permissions**. The template gives the playbook's managed identity **Microsoft Sentinel Responder** on the same resource group so it can comment and tag; set `GrantResponderRole=false` if you assign roles yourself. With `false` the template creates **no** role assignments (from 1.8.1 that includes the Key Vault one), so an admin grants the playbook's managed identity: **Microsoft Sentinel Responder** on the resource group, **Log Analytics Reader** on the workspace (related cases), and **Key Vault Secrets User** on the key's secret (without it the playbook cannot read its key). Logic Apps bills each run (Consumption plan); the automation rule does not run anything else. If Sentinel already has this permission on the resource group (you used **Manage playbook permissions** before), leave `SentinelServicePrincipalObjectId` empty: granting it twice fails the deployment with `RoleAssignmentExists`. Look Sentinel up by its app ID `98785600-1bb7-4fb9-b9fa-19afe2c8a360`, not by name: several apps in a tenant can be called "Azure Security Insights".
 
 Verified 2026-12-03 in DugganUSA's own workspace on a test incident with an observed IP, a curated domain, a not-held IP, a crafted URL and a private address. The private address was skipped and the crafted URL was HTML-escaped. The comment, all three tags and the Low to High raise were read back through the Sentinel API.
 
@@ -230,21 +230,43 @@ Why it exists: on 2026-12-03 our own 1.6.0 playbook wrote a DugganUSA key into i
 
 ## Reporting hits (liveness axis)
 
-The playbook **`Solution/Playbooks/dugganusa-report-hit/azuredeploy.json`** closes the **Liveness** axis. Deploy it as a Microsoft Sentinel automation playbook (Logic App), then attach it to an analytics rule (or run it on-demand from an incident). On an incident it extracts the IP and URL indicator entities and POSTs them to `POST /api/v1/feed/hit` (`consumer_kind: sentinel`).
+The playbook **`Solution/Playbooks/dugganusa-report-hit/azuredeploy.json`** (`DUSA-Report-Feed-Hit`, opt-in) closes the **Liveness** axis. Deploy it as a Microsoft Sentinel automation playbook (Logic App), then attach it to an analytics rule (or run it on-demand from an incident). It reports which **DugganUSA indicators** appeared in the incident to `POST /api/v1/feed/hit` (`consumer_kind: sentinel`).
 
 ```bash
 az deployment group create \
   --resource-group YOUR_RG \
   --template-file "Solution/Playbooks/dugganusa-report-hit/azuredeploy.json" \
-  --parameters KeyVaultName=<your-rbac-vault>
+  --parameters WorkspaceName=<your-workspace> KeyVaultName=<your-rbac-vault>
 # first time only, to store the key: add DugganUSAKey=@key.txt
 ```
+
+**What it sends (1.8.1).** Before anything leaves your tenant, the playbook runs **one Log Analytics query in your own workspace** with its managed identity and keeps only the incident's IP and URL entity values that **exactly** match a DugganUSA indicator in `ThreatIntelIndicators` (Source containing `FeedSourceName`, default `DugganUSA`, or the DugganUSA STIX identity; last `IndicatorLookbackDays`, default 30):
+
+- an IP is sent only if it equals the value of a DugganUSA IP indicator;
+- a URL is sent only if it equals a DugganUSA URL indicator character for character. A URL with a different path, query string or token is never sent, and URL hosts are not sent on their own;
+- private, loopback, link-local, CGNAT (100.64.0.0/10), documentation, multicast and reserved addresses, IPv6 ULA and link-local, and public DNS resolvers (Cloudflare, Google, Quad9, OpenDNS; IPv4 and IPv6, compared as addresses) are dropped unconditionally, also when they are a URL's host (bracketed IPv6 included);
+- the value sent is the indicator as it appears in the DugganUSA feed, plus `action: alerted`, `direction: inbound`, `count: 1`. Accounts, hosts, mailboxes, files and every other entity are never read.
+
+If nothing matches, or the query fails, **nothing is sent**. The workspace query is an Analytics-tier query (free) and runs only on incidents that have IP or URL entities.
+
+**Versions up to 1.8.0 sent every IP and URL entity on the incident**, not only DugganUSA indicators: customer-internal addresses and full URLs, including paths and any tokens in them, could reach us. If you deployed report-hit at 1.8.0 or earlier, **redeploy it now** (add `WorkspaceName`; pass `PlaybookName=DugganUSA-Report-Feed-Hit` if that is what you deployed), or disable the Logic App. If you believe a sensitive URL was sent, rotate any token it carried and contact help@dugganusa.com. You can read your reports back with `GET https://analytics.dugganusa.com/api/v1/feed/hit/mine` and your key.
+
+**Roles.** With `GrantResponderRole=true` (default; same name as in the enrich playbook) the template grants the playbook's managed identity **Log Analytics Reader** on the workspace and **Key Vault Secrets User** on the one secret. With `false` it creates no role assignments: an admin grants both by hand. Without Log Analytics Reader the query fails and nothing is reported.
 
 As of 1.6.1 the key is read from your Key Vault (`KeyVaultName`, `SecretName`) with the playbook's managed identity, the same way as the enrich playbook. Earlier versions stored it in the workflow definition, where anyone with read access to the Logic App could see it. **If you deployed report-hit before 1.6.1, rotate that key and redeploy.**
 
 As of 1.7.0 the default Logic App name is `DUSA-Report-Feed-Hit`. If you deployed before 1.7.0, pass `PlaybookName=DugganUSA-Report-Feed-Hit` so the redeploy updates your existing playbook instead of creating a second one.
 
-**Privacy:** the playbook maps **only** indicator entity values (IP `Address`, URL `Url`) into the report — never Account, Host, Mailbox, or any victim-side entity.
+## What we see
+
+Everything that reaches DugganUSA from this pack, and nothing else:
+
+- **The TAXII connector** pulls the feed with your key. We see your key's requests, as for any feed client.
+- **`DUSA-Enrich-Incident`** sends one lookup per indicator: a public IP, a domain (for a URL, only its host) or a file hash, with your key and the header `User-Agent: DUSA-Enrich-Incident/1.8.1`.
+- **`DUSA-Report-Feed-Hit`** (opt-in) sends only values that exactly match a DugganUSA indicator (above), with your key and `User-Agent: DUSA-Report-Hit/1.8.1`.
+- **`DUSA-First-Look`**, the analytic rules, the repeating-pattern rule and the related-cases search make **no** calls to DugganUSA. They read only your workspace.
+
+The `User-Agent` names the playbook and its version, so we can count how many calls each playbook version makes (our own adoption numbers). It carries nothing about your tenant. We need it because Microsoft's partner usage attribution (the `pid-` deployments) is not shared with partners: we cannot see who deployed a template or how many times.
 
 ## Free API Key
 
