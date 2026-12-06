@@ -90,7 +90,7 @@ Four of these queries also ship in the DugganUSA Content hub solution as Sentine
 **From an alert to our evidence.** Defender's entity pages show Microsoft's threat intelligence only. To see our
 record for an IP, domain, URL or file in an alert, search the value in **Intel explorer** (or run
 `ThreatIntelIndicators | where ObservableValue == "<value>"` in advanced hunting) and read the indicator's
-description and references. Named-campaign indicators link the vendor report they came from.
+description and references. A row with `IsActive` false is one we revoked: it no longer counts as ours. Named-campaign indicators link the vendor report they came from.
 
 ## Path B: Defender for Endpoint custom indicators
 

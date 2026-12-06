@@ -60,7 +60,7 @@ ThreatIntelIndicators
 | where SourceSystem has "DugganUSA" or tostring(Data.created_by_ref) == "identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d"
 ```
 
-Sentinel re-writes every active indicator every 7 to 10 days, so look back 14 days and take the latest row per `Id` (`summarize arg_max(TimeGenerated, *) by Id`). Indicators expire on their own (`ValidUntil`): IPs and URLs 30 days, domains 60, file hashes 120.
+Sentinel re-writes every active indicator every 7 to 10 days, so look back 14 days and take the latest row per `Id` (`summarize arg_max(TimeGenerated, *) by Id`). Before matching against telemetry, keep `IsActive == true and IsDeleted == false`: a revoked indicator stays in the table with `IsActive` false. Counts of what arrived may include it. Indicators expire on their own (`ValidUntil`): IPs and URLs 30 days, domains 60, file hashes 120.
 
 ## Fixed values
 

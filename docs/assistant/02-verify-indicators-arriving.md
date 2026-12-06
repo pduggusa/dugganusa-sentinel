@@ -34,7 +34,7 @@
 
 ## How to verify
 
-- Step 1 returns one row per type (`ipv4-addr`, `domain-name`, `url`, `file` and others) with counts. A free key's first poll brings about 1,000 objects; any rows at all mean the connection works.
+- Step 1 returns one row per type (`ipv4-addr`, `domain-name`, `url`, `file` and others) with counts. Revoked indicators are counted too; they show `IsActive` false. A free key's first poll brings about 1,000 objects; any rows at all mean the connection works.
 - `HoursSinceLastTaxiiWrite` under 48. Highest confidence never above 95.
 - `LastUpdateMethod` "LogARepublisher" rows are Sentinel's own 7-10 day re-write, not new data from us.
 

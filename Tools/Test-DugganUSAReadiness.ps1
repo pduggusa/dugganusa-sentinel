@@ -290,6 +290,7 @@ if (-not $ws) {
 } else {
     Import-Module Az.OperationalInsights -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
     $kql = @"
+// Counts arrivals, revoked indicators too (a revoked one shows IsActive false).
 ThreatIntelIndicators
 | where TimeGenerated > ago(7d)
 | where SourceSystem has "DugganUSA" or tostring(Data.created_by_ref) == "$DugganIdentity"
