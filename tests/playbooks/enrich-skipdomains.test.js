@@ -109,6 +109,17 @@ const P_VALUES = expr(A.Filter_values.inputs.where);
 const P_KEY_ENTRY = expr(KLOOP.actions.Filter_key_skip_entry.inputs.where);
 const P_KEY_APPEND = expr(KLOOP.actions.Condition_key_skip_hit.actions.Append_key_skip_hit.inputs.value);
 const P_KEYS = expr(CA.Filter_keys.inputs.where);
+const KCOND = KLOOP.actions.Condition_key_skip_hit.expression;
+// An If action's condition object: {and|or: [...]}, {greater|equals|...: [a, b]}; operands are '@expr' strings or literals.
+function cond(c, ctx) {
+  const [[op, args]] = Object.entries(c);
+  if (op === 'and') return args.every((x) => cond(x, ctx));
+  if (op === 'or') return args.some((x) => cond(x, ctx));
+  if (op === 'not') return !cond(args, ctx);
+  const val = (a) => (typeof a === 'string' && a.startsWith('@') ? evaluate(expr(a), ctx) : a);
+  const f = FN[op]; if (!f) throw new Error(`condition ${op} not implemented`);
+  return f(...args.map(val));
+}
 
 function normalized(skip) {
   const s1 = skip.map((item) => evaluate(P_SEL1, { item, parameters: { SkipDomains: skip }, body: {} }));
@@ -139,7 +150,8 @@ function keptKeys(keys, skip) {
   const entries = normalized(skip); const hits = [];
   for (const key of keys) {
     const items = { For_each_key_skip_check: key };
-    if (entries.filter((item) => evaluate(P_KEY_ENTRY, { item, items, body: {} })).length > 0) hits.push(evaluate(P_KEY_APPEND, { items, body: {} }));
+    const matched = entries.filter((item) => evaluate(P_KEY_ENTRY, { item, items, body: {} }));
+    if (cond(KCOND, { items, body: { Filter_key_skip_entry: matched } })) hits.push(evaluate(P_KEY_APPEND, { items, body: {} }));
   }
   return keys.filter((item) => evaluate(P_KEYS, { item, variables: { SkipKeyHits: hits }, parameters: { SkipDomains: skip }, body: {} }));
 }
@@ -280,6 +292,20 @@ test('values are normalized like entries: trailing dot, uppercase, spaces cannot
   assert.ok(withheld('.', []), 'a lone dot is empty after normalizing and dropped');
 });
 
+test('fail closed on malformed domains: still malformed after one trailing dot is removed means withheld', () => {
+  for (const v of ['a.contoso.com..', 'vpn.internal.contoso.com..', 'a..contoso.com', '.a.contoso.com', '..', ' . ']) {
+    assert.ok(withheld(v, []), `${JSON.stringify(v)} with no SkipDomains`);
+    assert.ok(withheld(v, ['internal.contoso.com']), `${JSON.stringify(v)} with SkipDomains`);
+  }
+  assert.ok(withheld('printer.local.', []), 'built-in suffix checked on the normalized value');
+  assert.ok(withheld('PRINTER.Local. ', []));
+  assert.ok(withheld('host.corp.', []));
+  // Controls: ordinary names still go out, one trailing dot is fine.
+  assert.deepEqual(lookedUp([{ k: 'domain', v: 'evil.example' }], []), ['evil.example']);
+  assert.deepEqual(lookedUp([{ k: 'domain', v: 'evil.example.' }], ['contoso.com']), ['evil.example']);
+  assert.deepEqual(lookedUp([{ k: 'ip', v: '203.0.113.9' }], []), ['203.0.113.9']);
+});
+
 test('the existing built-in rules still hold (.local, .corp, reverse DNS, no dot)', () => {
   for (const v of ['printer.local', 'host.corp', '4.3.2.1.in-addr.arpa', 'localhost']) assert.ok(withheld(v, []), v);
   assert.ok(!withheld('github.com', []));
@@ -293,6 +319,8 @@ test('DUSA-dom: group keys follow the same rule; other keys are untouched', () =
   assert.deepEqual(keptKeys(['DUSA-dom:contoso.com'], []), ['DUSA-dom:contoso.com']);
   assert.deepEqual(keptKeys(['DUSA-dom:vpn.internal.contoso.com.', 'DUSA-dom:Shop.Contoso.CO.UK.', 'DUSA-dom: contoso.co.uk '], ['internal.contoso.com', 'contoso.co.uk']), [],
     'trailing-dot, uppercase and space-padded DUSA-dom: keys are covered');
+  assert.deepEqual(keptKeys(['DUSA-dom:a.contoso.com..', 'DUSA-dom:a..contoso.com', 'DUSA-dom:.a.contoso.com', 'DUSA-dom:evil.example', 'DUSA-dom:evil.example.', 'DUSA-net:203.0.113.0/24'], []),
+    ['DUSA-dom:evil.example', 'DUSA-dom:evil.example.', 'DUSA-net:203.0.113.0/24'], 'malformed DUSA-dom: keys never become tags');
 });
 
 test('CONTROL: the 1.9.0 clause leaks 3-label and ccTLD subdomains (so this test can see the bug)', () => {
