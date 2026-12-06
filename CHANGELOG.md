@@ -2,6 +2,18 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.8.0] - 2026-12-06
+
+### Added
+- **Related cases, open and closed** (`DUSA-Enrich-Incident`). After the enrichment comment the playbook searches your own workspace (one Log Analytics query, `SecurityIncident` and `SecurityAlert`) and writes a second comment, **DUSA - related cases (open and closed)**. It leads with "We've seen this before: this is what we did last time" and shows, for the most useful earlier case (a closed true positive first, otherwise the latest closed): who closed it and when, the classification and reason, the closing note, the last comment a person wrote (playbook comments skipped), its tasks, or "Closed with no note" when there is neither. Then a decision line ("Previously confirmed malicious: case #N (date)", or "Closed as benign/false positive N times, latest #N by owner on date") and a table of up to 10 other related cases. With none: "No related cases in the last N days". Analyst text is HTML-escaped and cut at 300 characters. The comment states how many days the workspace actually keeps.
+- **Group labels** on each incident for indicators DugganUSA holds: `DUSA-net:<a.b.c.0/24>`, `DUSA-dom:<registrable domain>`, `DUSA-fam:<family or actor>`, `DUSA-tool:<tool>` (request-fingerprint matches only, never a self-declared user agent). Deduplicated, at most 15, existing labels kept, `SkipDomains` never become keys. Written in `tag-only` and `tag-and-raise`.
+- Day one works: cases closed before the install have no labels, so related cases are also found from their alerts' entities (same indicator, same /24, same registrable domain).
+- New parameter `RelatedLookbackDays` (default 90; 0 turns related cases off). With `GrantResponderRole=true` the template grants the playbook **Log Analytics Reader** on the workspace. A failed search is written as "could not search" with the HTTP status, never as "no related cases".
+- `tag-and-raise`: a related case closed as a true positive raises severity one step (never above High), with a comment naming the case. Nothing closes or downgrades a case. `AutoCloseOnPriorBenign` was considered and left out on purpose: a /24 or domain closed as benign three times can still carry an attack the fourth time.
+- **DUSA - repeating case pattern**: a daily Informational analytic rule (`Solution/Analytic Rules/dusa-repeating-case-pattern.json`) over the last 14 days of cases, open and closed, grouped by DUSA key (from labels and from alert entities that hold a DugganUSA indicator). One incident per key shared by 3 or more cases, with case numbers, statuses, closed and true-positive counts and first and last dates; the same key within 7 days joins the open incident. Hunting query of the same name over 30 days (`Solution/Hunting Queries/dugganusa-repeating-case-pattern.kql`).
+- **DUSA-First-Look** (`Solution/Playbooks/dugganusa-first-look/azuredeploy.json`): a run-once Logic App that matches DugganUSA indicators already in `ThreatIntelIndicators` against the workspace's existing logs (CEF, ASIM network and DNS, Defender for Endpoint network events, Windows DNS, Entra ID sign-ins, links in mail, Safe Links clicks) and opens one Informational case with the answer per table ("not connected: no answer", never clean), the top indicators with first and last seen, the devices and users involved, and the days actually covered. `SkipTables` keeps Basic and Auxiliary tables (billed per GB scanned) out. Delete it after reading the case.
+- Docs: set workspace retention to 90 days, free with Microsoft Sentinel on the Analytics tier (README, START-HERE, card 04).
+
 ## [1.7.0] - 2026-12-06
 
 ### Added

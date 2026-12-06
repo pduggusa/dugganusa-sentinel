@@ -19,6 +19,8 @@ Your Sentinel workspace keeps its data. The connector pulls the DugganUSA Feed o
 
 **Not sure you're ready?** Run the 2-minute read-only check, [`Tools/Test-DugganUSAReadiness.ps1`](Tools/Test-DugganUSAReadiness.ps1): Sentinel on, your roles, an existing connection, indicators arriving, Key Vault, and your key. It changes nothing. Walkthrough: [docs.dugganusa.com/siem/am-i-ready](https://docs.dugganusa.com/siem/am-i-ready/).
 
+**Set workspace retention to 90 days.** It is free with Microsoft Sentinel (Analytics tier; ingestion still bills, and longer than 90 days is charged): **Settings > Workspace settings > Usage and estimated costs > Data retention**. Many workspaces sit at 30 days, and the first look and related cases can only see what you keep. Source: [Sentinel billing](https://learn.microsoft.com/en-us/azure/sentinel/billing).
+
 ## Deploy (one step, two inputs)
 
 [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FData%2520Connectors%2Fdugganusa-taxii-connector.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FData%2520Connectors%2FcreateUiDefinition.json)
@@ -119,8 +121,9 @@ Not installed by the template: `dugganusa-tor-relay-match.kql` matches connectio
 1. It reads the incident's IP, URL, file-hash and DNS-domain entities. Private addresses are skipped. It never reads accounts, hosts or mailboxes, and never sends them.
 2. It looks up each value in the DugganUSA indicator graph (`/api/v1/search/correlate`, up to 10 per incident by default).
 3. It writes **one comment** with a row per indicator: verdict, confidence, family or actor, source lanes, same-/24 or same-domain neighbors, first and last seen.
-4. It tags the incident `DUSA:<verdict>`, so automation rules, queues and workbooks can filter on our verdict.
-5. In `tag-and-raise` mode, it raises severity to **High** only when an indicator is DugganUSA **observed** (our sensors) or **curated** (our research) at or above the confidence floor (default 80), and says why in a second comment. It **never lowers severity and never closes an incident.**
+4. It tags the incident `DUSA:<verdict>`, so automation rules, queues and workbooks can filter on our verdict, and adds group keys (`DUSA-net:`, `DUSA-dom:`, `DUSA-fam:`, `DUSA-tool:`) that link it to related cases (see below).
+5. In `tag-and-raise` mode, it raises severity to **High** only when an indicator is DugganUSA **observed** (our sensors) or **curated** (our research) at or above the confidence floor (default 80), and says why in a comment. It **never lowers severity and never closes an incident.**
+6. It writes one more comment, **DUSA - related cases (open and closed)**: what was done last time this came up, and the other cases it is linked to (1.8.0, below).
 
 | Verdict | Meaning |
 |---|---|
@@ -156,6 +159,48 @@ az deployment group create -g <rg-with-your-workspace> \
 The deployment also creates the automation rule **DUSA - enrich new incidents** (trigger **When incident is created**, no conditions, action **Run playbook > DUSA-Enrich-Incident**); set `CreateAutomationRule=false` to attach it yourself. Sentinel needs the **Microsoft Sentinel Automation Contributor** role on the playbook's resource group: the template grants it when you pass `SentinelServicePrincipalObjectId` (the object ID of the **Azure Security Insights** service principal, looked up in the CLI line above); otherwise grant it in **Automation > Manage playbook permissions**. The template gives the playbook's managed identity **Microsoft Sentinel Responder** on the same resource group so it can comment and tag; set `GrantResponderRole=false` if you assign roles yourself. Logic Apps bills each run (Consumption plan); the automation rule does not run anything else. If Sentinel already has this permission on the resource group (you used **Manage playbook permissions** before), leave `SentinelServicePrincipalObjectId` empty: granting it twice fails the deployment with `RoleAssignmentExists`. Look Sentinel up by its app ID `98785600-1bb7-4fb9-b9fa-19afe2c8a360`, not by name: several apps in a tenant can be called "Azure Security Insights".
 
 Verified 2026-12-03 in DugganUSA's own workspace on a test incident with an observed IP, a curated domain, a not-held IP, a crafted URL and a private address. The private address was skipped and the crafted URL was HTML-escaped. The comment, all three tags and the Low to High raise were read back through the Sentinel API.
+
+### Related cases: "We've seen this before" (1.8.0)
+
+After the enrichment comment, the playbook searches **your own workspace** for other cases, **open and closed**, that are linked to this one, and writes a second comment, **DUSA - related cases (open and closed)**:
+
+- **What we did last time.** For the most useful earlier case (a closed true positive first, otherwise the most recently closed one): its title, who closed it and when, the classification and reason, the closing note, the last comment a person wrote (comments from playbooks are skipped) and its tasks. Analyst text is shown as written, cut at 300 characters. If the case was closed with no note and no comment, it says so: that gap is worth knowing.
+- **The decision line.** "Previously confirmed malicious: case #N (date)" if a related case was closed as a true positive. "Closed as benign/false positive N times, latest #N by *owner* on *date*" if every related closed case was benign or a false positive and there are at least two.
+- **A table of the other related cases** (up to 10): number, title, status, classification, closed date, owner, created date, and what linked them.
+- **No related cases?** One line says so, with the number of days searched. That is an answer, not silence.
+
+**How cases are linked.** Two cases are related when they share an indicator (the same IP, domain or hash in their alerts), or a group key. The playbook writes group keys as labels on each case, for indicators DugganUSA holds: `DUSA-net:<a.b.c.0/24>` (an IPv4 network), `DUSA-dom:<domain>`, `DUSA-fam:<family or actor>` and `DUSA-tool:<tool>` (a request fingerprint match, never a self-declared user agent). Your own domains (`SkipDomains`) never become keys. Cases closed **before you installed the playbook** have no labels, so the search also reads their alerts' entities and works out the /24 and domain itself. You get answers on day one.
+
+**What it costs.** One Log Analytics query per new incident, against your own `SecurityIncident` and `SecurityAlert` tables (Analytics-tier queries cost nothing). No new data is ingested and nothing is sent to DugganUSA. Set `RelatedLookbackDays` (default 90) to change how far back it looks, or 0 to turn it off. The template gives the playbook **Log Analytics Reader** on the workspace (with `GrantResponderRole=true`). If the query fails, the comment says "could not search" with the HTTP status: unknown, never "no related cases".
+
+**It never closes a case.** In `tag-and-raise` mode, a related case closed as a true positive raises this case's severity **one step** (Informational to Low, Low to Medium, Medium to High, never above High), with a comment naming the earlier case. It never lowers severity. We did not build auto-close on earlier benign verdicts: a /24 or a domain that was benign three times can still carry an attack the fourth time, and a closed case nobody reads is worse than a noisy one.
+
+**How far back it can see.** Only as far as your workspace keeps incidents. Many workspaces keep 30 days. With Microsoft Sentinel, keeping Analytics-tier data **90 days costs nothing extra** (ingestion still bills, and longer than 90 days is charged): **Settings > Workspace settings > Usage and estimated costs > Data retention**. Sources: [Sentinel billing](https://learn.microsoft.com/en-us/azure/sentinel/billing), [table tiers and retention](https://learn.microsoft.com/en-us/azure/sentinel/manage-table-tiers-retention). The comment says how many days it actually covered.
+
+### Repeating case pattern (1.8.0)
+
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FAnalytic%2520Rules%2Fdusa-repeating-case-pattern.json)
+
+`Solution/Analytic Rules/dusa-repeating-case-pattern.json` installs one analytic rule, **DUSA - repeating case pattern** (Informational, once a day), and a hunting query of the same name (also `Solution/Hunting Queries/dugganusa-repeating-case-pattern.kql`). The rule groups the last 14 days of cases, open and closed, by what they share: a /24 or domain that holds a DugganUSA indicator and appears in their alerts, or a family or tool label from the enrich playbook. A key shared by **3 or more cases** raises one incident listing the case numbers with their status and classification, how many are closed, and the first and last dates. The same key on later days joins that incident for 7 days instead of opening a new one each day. 14 days is the longest a scheduled rule can look back; the hunting query looks back 30 (edit it for 90). It works without the enrich playbook; with it, family and tool keys are added. One scheduled query a day, no new ingestion.
+
+### First look: what your logs already held (1.8.0)
+
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FPlaybooks%2Fdugganusa-first-look%2Fazuredeploy.json)
+
+`Solution/Playbooks/dugganusa-first-look/azuredeploy.json` (`DUSA-First-Look`) runs **once**, about 10 minutes after you deploy it (it waits for its roles to apply). It matches the DugganUSA indicators already in `ThreatIntelIndicators` (confidence 80 or higher by default) against the logs your workspace already holds, and opens **one Informational case, "DUSA - first look: what the last 90 days already held"**:
+
+- one answer per table: firewalls and proxies (`CommonSecurityLog`), ASIM network sessions and DNS, Defender for Endpoint network events, Windows DNS, Entra ID sign-ins (interactive and non-interactive), links in mail and Safe Links clicks. A table that is not connected or has no rows says **"no answer"**, never clean;
+- the top 20 matched indicators with confidence, name, event count, first and last seen;
+- the devices and users involved (top 20 each);
+- how many days your workspace actually keeps, so a 30-day workspace is never described as 90.
+
+Matches are exact (an IP address, a domain name, a full URL) and use today's list, so an indicator may not have been listed on the day it appears in your logs. Analytics-tier queries cost nothing; a table on the **Basic or Auxiliary** plan is billed per GB scanned, so list those in `SkipTables` (they are reported as skipped). The query has about two minutes; if it times out, the case says so: skip your largest table or lower `LookbackDays` and run it again (**Logic app > Run trigger**). The Logic App would run again in 12 months and update the same case: **delete it once you have read the case.**
+
+```bash
+az deployment group create -g <rg-with-your-workspace> \
+  --template-file "Solution/Playbooks/dugganusa-first-look/azuredeploy.json" \
+  --parameters WorkspaceName=<your-workspace>
+```
 
 ### Less noise from sign-ins, and a day-one retro-hunt
 
