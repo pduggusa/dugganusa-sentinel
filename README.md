@@ -244,7 +244,7 @@ az deployment group create \
 
 - an IP is sent only if it equals the value of a DugganUSA IP indicator;
 - a URL is sent only if it equals a DugganUSA URL indicator character for character. A URL with a different path, query string or token is never sent, and URL hosts are not sent on their own;
-- private, loopback, link-local, CGNAT (100.64.0.0/10), documentation, multicast and reserved addresses, IPv6 ULA and link-local, and public DNS resolvers are dropped unconditionally, also when they are a URL's host;
+- private, loopback, link-local, CGNAT (100.64.0.0/10), documentation, multicast and reserved addresses, IPv6 ULA and link-local, and public DNS resolvers (Cloudflare, Google, Quad9, OpenDNS; IPv4 and IPv6, compared as addresses) are dropped unconditionally, also when they are a URL's host (bracketed IPv6 included);
 - the value sent is the indicator as it appears in the DugganUSA feed, plus `action: alerted`, `direction: inbound`, `count: 1`. Accounts, hosts, mailboxes, files and every other entity are never read.
 
 If nothing matches, or the query fails, **nothing is sent**. The workspace query is an Analytics-tier query (free) and runs only on incidents that have IP or URL entities.
