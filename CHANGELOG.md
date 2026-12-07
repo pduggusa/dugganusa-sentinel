@@ -7,8 +7,11 @@ All notable changes to the DugganUSA Microsoft Sentinel Connector are documented
 ### Changed — the repeating case pattern query explains itself
 - `Solution/Analytic Rules/dusa-repeating-case-pattern.json` (the rule and its 30-day hunting query) and `Solution/Hunting Queries/dugganusa-repeating-case-pattern.kql` now carry a plain comment on every block: what each setting does, why resolvers, behaviors and reserved names never become keys, where keys come from, and what each output column is for. Comments only: the same query, the same results (checked side by side in a live workspace). Nothing to redeploy unless you want the comments in your copy.
 
+### Added — every pattern case explains itself
+- The repeating case pattern case now says, in plain words: what its key means (a shared /24, registered domain, family or tool, and how strong that evidence is), who the actor is (from the DugganUSA threat-actor records already in your `ThreatIntelObjects`, when there is one), what your team decided on the closed cases (counts, plus your two latest closing notes), and what to do next. The same text is in the case's custom details (`WhatItMeans`, `Who`, `Before`, `Next`). Works without `ThreatIntelObjects` (no "Who" line). Checked live in DugganUSA's workspace.
+
 ### Fixed — test cases never form a pattern
-- Cases titled `DUSA TEST` or containing `verification test` are left out of the repeating case pattern rule and hunting query. Our own enrich-playbook test cases had formed four patterns in DugganUSA's workspace. Title your test cases `DUSA TEST` and they are skipped.
+- Cases carrying the exact label `DUSA-test` are left out of the repeating case pattern rule and hunting query. Our own enrich-playbook test cases had formed four patterns in DugganUSA's workspace. Add the label `DUSA-test` to any test case and it is skipped. A label, not a title match: titles can carry text from the alert, which an attacker may influence, so a title match could hide a real case.
 
 ## [1.9.1] - 2026-12-06
 

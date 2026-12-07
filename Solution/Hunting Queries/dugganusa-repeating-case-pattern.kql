@@ -4,8 +4,7 @@
 // cases' alert entities that holds a DugganUSA indicator. Three or more cases per key.
 // The analytic rule of the same name runs this daily over 14 days (the longest a scheduled rule can look back).
 // Change lookback to 90d to see further; your workspace's retention is the limit.
-// Settings. lookback: how far back to read incidents (a scheduled rule can look back 14 days at most).
-// min_cases: how many cases must share one key before anything is raised.
+// lookback: how far back to read (a scheduled rule allows 14 days). min_cases: cases per key before anything is raised.
 let lookback = 30d;
 let min_cases = 3;
 // How indicators from the DugganUSA feed are recognized in ThreatIntelIndicators (our STIX identity).
@@ -22,11 +21,14 @@ let noise_dom = (d:string) { d endswith ".invalid" or d endswith ".test" or d en
 // reg(): the registrable domain, so a.example.com and b.example.com group as example.com.
 let reg = (d:string) { let p = split(d, "."); let n = array_length(p); iff(n >= 3 and strcat_array(array_slice(p, n - 2, n - 1), ".") in (two_part), strcat_array(array_slice(p, n - 3, n - 1), "."), strcat_array(array_slice(p, n - 2, n - 1), ".")) };
 // Inc: the latest version of every incident in the window. This rule's own cases and First Look cases
-// are left out, so the rule never groups its own output. So are test cases: title them "DUSA TEST" and they never form a pattern.
+// are left out, so the rule never groups its own output.
 let Inc = SecurityIncident
   | where TimeGenerated > ago(lookback)
   | summarize arg_max(TimeGenerated, *) by IncidentNumber
-  | where not(Title startswith "DUSA: repeating case pattern on " or Title == "DUSA - repeating case pattern" or Title startswith "DUSA - first look: " or Title has "DUSA TEST" or Title has "verification test");
+  | where not(Title startswith "DUSA: repeating case pattern on " or Title == "DUSA - repeating case pattern" or Title startswith "DUSA - first look: ")
+  // Test cases carry the exact label DUSA-test (set by an analyst; a title can carry attacker-supplied text, a label cannot).
+  | mv-apply L = Labels on (summarize IsTest = countif(tostring(L.labelName) == "DUSA-test") > 0)
+  | where not(IsTest);
 // Keys the enrich playbook wrote as labels (fast path).
 let FromLabels = Inc
   | mv-expand L = Labels
@@ -60,10 +62,17 @@ let FromEntities = Inc
   | extend Key = case(IpOk and format_ipv4_mask(Ip, 24) !in (resolver_nets), strcat("DUSA-net:", format_ipv4_mask(Ip, 24)), D contains "." and not(noise_dom(D)), strcat("DUSA-dom:", reg(D)), "")
   | where isnotempty(Key) and Key in (HeldKeys)
   | project IncidentNumber, Key;
+// Actors: the feed's threat-actor records in your workspace. No table, no "Who" line.
+let Actors = union isfuzzy=true (datatable(Slug:string, About:string)[]), (ThreatIntelObjects
+  | where TimeGenerated > ago(90d) and StixType == "threat-actor"
+  | where SourceSystem has "DugganUSA" or tostring(Data.created_by_ref) == dugganusa_identity
+  | summarize arg_max(TimeGenerated, *) by Id
+  | extend Name = tostring(Data.name)
+  | project Slug = trim("-", replace_regex(tolower(Name), "[^a-z0-9]+", "-")), About = strcat(Name, ": ", substring(tostring(Data.description), 0, 500)));
 // One row per case and key, whichever path found it, joined to the case's status, classification and date.
 union FromLabels, FromEntities
 | distinct IncidentNumber, Key
-| join kind=inner (Inc | project IncidentNumber, Status, Classification, CreatedTime) on IncidentNumber
+| join kind=inner (Inc | project IncidentNumber, Status, Classification, ClassificationComment, CreatedTime) on IncidentNumber
 | order by IncidentNumber asc
 // Per key: how many cases, how many are still open, how your team closed the rest,
 // the first and last dates, and the case list (up to 50).
@@ -75,6 +84,7 @@ union FromLabels, FromEntities
     BenignOrFalse = countif(Classification in ("BenignPositive", "FalsePositive")),
     FirstCase = min(CreatedTime),
     LastCase = max(CreatedTime),
+    Notes = make_list_if(strcat("#", IncidentNumber, ": ", ClassificationComment), Status == "Closed" and isnotempty(ClassificationComment), 50),
     CaseList = make_list(strcat("#", IncidentNumber, " ", Status, iff(Status == "Closed", strcat(" (", Classification, ")"), "")), 50)
     by Key
 // Only keys shared by min_cases or more cases raise anything.
@@ -82,9 +92,23 @@ union FromLabels, FromEntities
 // Split the key into its type (net, dom, fam, tool) and value.
 | extend KeyType = extract("^DUSA-([a-z]+):", 1, Key), KeyValue = substring(Key, indexof(Key, ":") + 1)
 | extend CaseNumbers = strcat_array(CaseList, ", ")
+// Teach: what the key means, who it is, what you decided before, what next.
+| join kind=leftouter Actors on $left.KeyValue == $right.Slug
+| extend Hook = case(KeyType == "net", "Same neighborhood, different door.", KeyType == "dom", "Same domain, new costume.", KeyType == "fam", "A familiar name.", "Same toolbox.")
+| extend Meaning = case(
+    KeyType == "net", strcat("These cases share the network ", KeyValue, " (256 neighboring addresses), and the DugganUSA feed lists an address in it. Operators often rent neighbors from one host: a repeat is often the same operator next door."),
+    KeyType == "dom", strcat("These cases share the registered domain ", KeyValue, " (the part someone paid for), and the DugganUSA feed lists it. Subdomains are cheap to change; the registered domain is not."),
+    KeyType == "fam", strcat("The DUSA-Enrich-Incident playbook labeled these cases ", KeyValue, " from the attribution on an indicator in each case. The attribution is the primary source's, named on the indicator; the DUSA enrichment comment in each case shows which indicator carried it."),
+    strcat("These cases share the tool label ", KeyValue, ". Many operators use the same tools, so this is weaker evidence than a shared network or family."))
+| extend Before = iff(Closed == 0, "None of these cases is closed yet. Start with the oldest: what you decide there applies to the rest.",
+    strcat(Closed, " closed: ", TruePositive, " true positive, ", BenignOrFalse, " benign or false.", iff(array_length(Notes) > 0, strcat(" Your team wrote, latest first: ", strcat_array(array_reverse(array_slice(Notes, -2, -1)), " | ")), "")))
+| extend Next = case(TruePositive > 0, "Your team confirmed this before. Handle the open cases the same way.",
+    Closed > 0 and BenignOrFalse == Closed, "Every closed case was benign or false. If that holds, an automation rule can close new ones with a note. If our feed is wrong, tell support@dugganusa.com and we fix it.",
+    "Read the cases oldest first.")
+| extend Story = substring(strcat(Hook, " ", Meaning, iff(isnotempty(About), strcat(" Who: ", About), ""), " Before: ", Before, " Next: ", Next, " Cases: ", CaseNumbers), 0, 4800)
 // DomainName and MalwareName feed the rule's entity mapping, so the new case links to the domain or family.
 | extend DomainName = iff(KeyType == "dom", KeyValue, ""), MalwareName = iff(KeyType == "fam", KeyValue, "")
 // The newest case's time is the alert time.
 | extend timestamp = LastCase
-| project timestamp, Key, KeyType, KeyValue, Cases, Open, Closed, TruePositive, BenignOrFalse, FirstCase, LastCase, CaseNumbers, DomainName, MalwareName
+| project timestamp, Key, KeyType, KeyValue, Cases, Open, Closed, TruePositive, BenignOrFalse, FirstCase, LastCase, CaseNumbers, DomainName, MalwareName, Story, Meaning, About, Before, Next
 | order by Cases desc
