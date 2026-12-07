@@ -187,6 +187,12 @@ After the enrichment comment, the playbook searches **your own workspace** for o
 
 `Solution/Analytic Rules/dusa-repeating-case-pattern.json` installs one analytic rule, **DUSA - repeating case pattern** (Informational, once a day), and a hunting query of the same name (also `Solution/Hunting Queries/dugganusa-repeating-case-pattern.kql`). The rule groups the last 14 days of cases, open and closed, by what they share: a /24 or domain that holds a DugganUSA indicator and appears in their alerts, or a family or tool label from the enrich playbook. A key shared by **3 or more cases** raises one incident listing the case numbers with their status and classification, how many are closed, and the first and last dates. The same key on later days joins that incident for 7 days instead of opening a new one each day. 14 days is the longest a scheduled rule can look back; the hunting query looks back 30 (edit it for 90). It works without the enrich playbook; with it, family and tool keys are added. One scheduled query a day, no new ingestion.
 
+### DUSA + Edge Shield: one visitor, two surfaces (1.11.0)
+
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FAnalytic%2520Rules%2Fdusa-edge-shield-second-surface.json)
+
+`Solution/Analytic Rules/dusa-edge-shield-second-surface.json` installs **DUSA - Edge Shield address on another surface** (hourly, over the last day) and a 7-day hunting query of the same name. It raises one case per address that [Edge Shield](https://docs.dugganusa.com/) blocked or trapped at your website **and** that also shows up on another surface you log: Entra sign-ins, Microsoft 365, Azure, endpoints, firewalls or email. A single edge reading never raises a case. **High** when a sign-in from that address succeeded, otherwise **Medium**. The case says in plain words what the address tried at your website, where it showed up next, and what to do. It needs Edge Shield decisions in this workspace (`DugganUSAEdgeDecisions_CL`); missing tables are skipped, so without them it finds nothing rather than failing. Reads your own logs only; nothing is sent to DugganUSA.
+
 ### First look: what your logs already held (1.8.0)
 
 [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FPlaybooks%2Fdugganusa-first-look%2Fazuredeploy.json)

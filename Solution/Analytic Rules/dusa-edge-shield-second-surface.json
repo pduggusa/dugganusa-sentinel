@@ -1,0 +1,147 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "title": "DUSA - Edge Shield address on another surface (DugganUSA for Microsoft Defender)",
+    "description": "Hourly, over the last day: one case per address that Edge Shield blocked or trapped at your website AND that also appears on another surface you log (Entra sign-ins, Microsoft 365, Azure, endpoints, firewalls or email). Two surfaces, one visitor; a single edge reading never raises a case. High when a sign-in from the address succeeded, otherwise Medium. The case says, in plain words, what the address tried at your website, where it showed up next, and what to do. Needs Edge Shield decisions in this workspace (DugganUSAEdgeDecisions_CL); missing tables are skipped, so the rule finds nothing rather than failing. Reads your own logs only; nothing is sent to DugganUSA. The hunting query of the same name looks back 7 days.",
+    "author": "DugganUSA LLC"
+  },
+  "parameters": {
+    "workspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Log Analytics workspace with Microsoft Sentinel."
+      }
+    },
+    "EnableUsageAttribution": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "true (default): include Microsoft's partner usage attribution, an empty deployment named pid-fe74c0da-cee3-4600-93fe-5a5423e61145 (the analytic rules ID) that tells Microsoft these resources came from a DugganUSA template. It deploys nothing and sends DugganUSA none of your data. false: leave it out."
+      }
+    }
+  },
+  "variables": {
+    "workspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.SecurityInsights/alertRules",
+      "apiVersion": "2024-09-01",
+      "scope": "[concat('Microsoft.OperationalInsights/workspaces/', parameters('workspaceName'))]",
+      "name": "[guid(variables('workspaceResourceId'), '84c9d8c2-bed8-574d-b822-1b9330fabff5')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "DUSA - Edge Shield address on another surface",
+        "description": "Hourly, over the last day: one case per address that Edge Shield blocked or trapped at your website AND that also appears on another surface you log (Entra sign-ins, Microsoft 365, Azure, endpoints, firewalls or email). Two surfaces, one visitor; a single edge reading never raises a case. High when a sign-in from the address succeeded, otherwise Medium. The case says, in plain words, what the address tried at your website, where it showed up next, and what to do. Needs Edge Shield decisions in this workspace (DugganUSAEdgeDecisions_CL); missing tables are skipped, so the rule finds nothing rather than failing. Reads your own logs only; nothing is sent to DugganUSA. The hunting query of the same name looks back 7 days.",
+        "severity": "Medium",
+        "enabled": true,
+        "query": "// DUSA - Edge Shield address on another surface\n// One case per address that Edge Shield blocked or trapped at your website AND that then appears on another\n// surface you log: Entra sign-ins, Microsoft 365, Azure, endpoints, firewalls or email. Two surfaces, one visitor.\n// A single edge reading never raises a case. Edge decisions arrive in DugganUSAEdgeDecisions_CL when you send\n// Edge Shield logs to this workspace; without that table, or without the other logs, the rule finds nothing.\nlet lookback = 1d;\n// Every address Edge Shield acted on, with what it tried.\nlet Edge = union isfuzzy=true\n  (datatable(TimeGenerated:datetime, ClientIP:string, Kind:string, Method:string, Host:string, Path:string, Ttp:string, Cve:string, HeldBasis:string)[]),\n  (DugganUSAEdgeDecisions_CL | where TimeGenerated > ago(lookback) | where Kind in (\"block\", \"canary\"))\n  | where isnotempty(ClientIP)\n  | summarize EdgeHits = count(), EdgeFirst = min(TimeGenerated), EdgeLast = max(TimeGenerated),\n      EdgeTried = make_set(trim(\" \", strcat(Method, \" \", Host, Path)), 5), Ttps = make_set_if(Ttp, isnotempty(Ttp), 5), Cves = make_set_if(Cve, isnotempty(Cve), 5),\n      Basis = take_any(HeldBasis) by IP = ClientIP;\nlet EdgeIPs = Edge | project IP;\n// The same address on your other surfaces. Missing tables are skipped.\nlet Other = union isfuzzy=true\n  (datatable(TimeGenerated:datetime, IP:string, Surface:string, What:string, Account:string, Success:bool)[]),\n  (SigninLogs | where TimeGenerated > ago(lookback) and IPAddress in (EdgeIPs) | project TimeGenerated, IP = IPAddress, Surface = \"Entra sign-in\", What = strcat(UserPrincipalName, \" to \", AppDisplayName, iff(ResultType == \"0\", \": succeeded\", strcat(\": failed \", ResultType))), Account = UserPrincipalName, Success = ResultType == \"0\"),\n  (AADNonInteractiveUserSignInLogs | where TimeGenerated > ago(lookback) and IPAddress in (EdgeIPs) | project TimeGenerated, IP = IPAddress, Surface = \"Entra sign-in (non-interactive)\", What = strcat(UserPrincipalName, \" to \", AppDisplayName, iff(ResultType == \"0\", \": succeeded\", strcat(\": failed \", ResultType))), Account = UserPrincipalName, Success = ResultType == \"0\"),\n  (OfficeActivity | where TimeGenerated > ago(lookback) and ClientIP in (EdgeIPs) | project TimeGenerated, IP = ClientIP, Surface = \"Microsoft 365\", What = strcat(UserId, \" \", Operation), Account = UserId, Success = false),\n  (AzureActivity | where TimeGenerated > ago(lookback) and CallerIpAddress in (EdgeIPs) | project TimeGenerated, IP = CallerIpAddress, Surface = \"Azure\", What = strcat(Caller, \" \", OperationNameValue, \" \", ActivityStatusValue), Account = Caller, Success = false),\n  (DeviceNetworkEvents | where TimeGenerated > ago(lookback) and RemoteIP in (EdgeIPs) | project TimeGenerated, IP = RemoteIP, Surface = \"Endpoint\", What = strcat(DeviceName, \" \", ActionType, \" \", InitiatingProcessFileName), Account = \"\", Success = false),\n  (CommonSecurityLog | where TimeGenerated > ago(lookback) and SourceIP in (EdgeIPs) | project TimeGenerated, IP = SourceIP, Surface = \"Firewall\", What = strcat(DeviceVendor, \" \", Activity, \" to \", DestinationIP, \":\", DestinationPort, \" \", DeviceAction), Account = \"\", Success = false),\n  (EmailEvents | where TimeGenerated > ago(lookback) and SenderIPv4 in (EdgeIPs) | project TimeGenerated, IP = SenderIPv4, Surface = \"Email\", What = strcat(SenderFromAddress, \" to \", RecipientEmailAddress, \": \", DeliveryAction), Account = RecipientEmailAddress, Success = false);\nOther\n| summarize OtherHits = count(), Surfaces = make_set(Surface, 8), Seen = make_set(What, 5), Accounts = make_set_if(Account, isnotempty(Account), 10),\n    SignInSucceeded = countif(Success) > 0, OtherFirst = min(TimeGenerated), OtherLast = max(TimeGenerated) by IP\n| join kind=inner Edge on IP\n| extend Severity = iff(SignInSucceeded, \"High\", \"Medium\")\n// Teach: what happened, in order, and what to do.\n| extend Story = substring(strcat(\"Two surfaces, one visitor. Edge Shield \", iff(Basis == \"observed\", \"blocked an address DugganUSA sensors had seen attacking\", \"acted on an address DugganUSA lists\"), \" \", EdgeHits, \" times at your website (\", strcat_array(EdgeTried, \", \"), iff(array_length(Cves) > 0, strcat(\"; CVEs \", strcat_array(Cves, \", \")), \"\"), \"). The same address then showed up in \", strcat_array(Surfaces, \", \"), \": \", strcat_array(Seen, \" | \"), \". \",\n    iff(SignInSucceeded, \"A sign-in from this address SUCCEEDED. Treat the account as compromised: revoke its sessions, reset its credentials and check what it did.\",\n      \"Nothing from this address succeeded in these logs: your controls held. Blocking it in Conditional Access (named locations) or your firewall closes the second door too.\")), 0, 4800)\n| extend Account = tostring(Accounts[0]), timestamp = OtherLast\n| project timestamp, IP, Severity, Story, EdgeHits, EdgeFirst, EdgeLast, OtherHits, OtherFirst, OtherLast, Surfaces = strcat_array(Surfaces, \", \"), Accounts = strcat_array(Accounts, \", \"), Account, Cves = strcat_array(Cves, \", \"), Basis\n",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "P1D",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT1H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "Reconnaissance",
+          "InitialAccess",
+          "CredentialAccess"
+        ],
+        "techniques": [
+          "T1595",
+          "T1078",
+          "T1110"
+        ],
+        "alertRuleTemplateName": "84c9d8c2-bed8-574d-b822-1b9330fabff5",
+        "templateVersion": "1.0.0",
+        "eventGroupingSettings": {
+          "aggregationKind": "AlertPerResult"
+        },
+        "alertDetailsOverride": {
+          "alertDisplayNameFormat": "DUSA: Edge Shield address {{IP}} also on {{Surfaces}}",
+          "alertDescriptionFormat": "{{Story}}",
+          "alertSeverityColumnName": "Severity"
+        },
+        "customDetails": {
+          "EdgeHits": "EdgeHits",
+          "OtherHits": "OtherHits",
+          "Surfaces": "Surfaces",
+          "Accounts": "Accounts",
+          "CVEs": "Cves",
+          "DugganUSABasis": "Basis"
+        },
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "IP"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "FullName",
+                "columnName": "Account"
+              }
+            ]
+          }
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "P1D",
+            "matchingMethod": "Selected",
+            "groupByEntities": [
+              "IP"
+            ],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/savedSearches",
+      "apiVersion": "2020-08-01",
+      "name": "[concat(parameters('workspaceName'), '/dugganusa-edge-shield-second-surface')]",
+      "properties": {
+        "category": "Hunting Queries",
+        "displayName": "DUSA - Edge Shield address on another surface (last 7 days)",
+        "query": "// DUSA - Edge Shield address on another surface\n// One case per address that Edge Shield blocked or trapped at your website AND that then appears on another\n// surface you log: Entra sign-ins, Microsoft 365, Azure, endpoints, firewalls or email. Two surfaces, one visitor.\n// A single edge reading never raises a case. Edge decisions arrive in DugganUSAEdgeDecisions_CL when you send\n// Edge Shield logs to this workspace; without that table, or without the other logs, the rule finds nothing.\nlet lookback = 7d;\n// Every address Edge Shield acted on, with what it tried.\nlet Edge = union isfuzzy=true\n  (datatable(TimeGenerated:datetime, ClientIP:string, Kind:string, Method:string, Host:string, Path:string, Ttp:string, Cve:string, HeldBasis:string)[]),\n  (DugganUSAEdgeDecisions_CL | where TimeGenerated > ago(lookback) | where Kind in (\"block\", \"canary\"))\n  | where isnotempty(ClientIP)\n  | summarize EdgeHits = count(), EdgeFirst = min(TimeGenerated), EdgeLast = max(TimeGenerated),\n      EdgeTried = make_set(trim(\" \", strcat(Method, \" \", Host, Path)), 5), Ttps = make_set_if(Ttp, isnotempty(Ttp), 5), Cves = make_set_if(Cve, isnotempty(Cve), 5),\n      Basis = take_any(HeldBasis) by IP = ClientIP;\nlet EdgeIPs = Edge | project IP;\n// The same address on your other surfaces. Missing tables are skipped.\nlet Other = union isfuzzy=true\n  (datatable(TimeGenerated:datetime, IP:string, Surface:string, What:string, Account:string, Success:bool)[]),\n  (SigninLogs | where TimeGenerated > ago(lookback) and IPAddress in (EdgeIPs) | project TimeGenerated, IP = IPAddress, Surface = \"Entra sign-in\", What = strcat(UserPrincipalName, \" to \", AppDisplayName, iff(ResultType == \"0\", \": succeeded\", strcat(\": failed \", ResultType))), Account = UserPrincipalName, Success = ResultType == \"0\"),\n  (AADNonInteractiveUserSignInLogs | where TimeGenerated > ago(lookback) and IPAddress in (EdgeIPs) | project TimeGenerated, IP = IPAddress, Surface = \"Entra sign-in (non-interactive)\", What = strcat(UserPrincipalName, \" to \", AppDisplayName, iff(ResultType == \"0\", \": succeeded\", strcat(\": failed \", ResultType))), Account = UserPrincipalName, Success = ResultType == \"0\"),\n  (OfficeActivity | where TimeGenerated > ago(lookback) and ClientIP in (EdgeIPs) | project TimeGenerated, IP = ClientIP, Surface = \"Microsoft 365\", What = strcat(UserId, \" \", Operation), Account = UserId, Success = false),\n  (AzureActivity | where TimeGenerated > ago(lookback) and CallerIpAddress in (EdgeIPs) | project TimeGenerated, IP = CallerIpAddress, Surface = \"Azure\", What = strcat(Caller, \" \", OperationNameValue, \" \", ActivityStatusValue), Account = Caller, Success = false),\n  (DeviceNetworkEvents | where TimeGenerated > ago(lookback) and RemoteIP in (EdgeIPs) | project TimeGenerated, IP = RemoteIP, Surface = \"Endpoint\", What = strcat(DeviceName, \" \", ActionType, \" \", InitiatingProcessFileName), Account = \"\", Success = false),\n  (CommonSecurityLog | where TimeGenerated > ago(lookback) and SourceIP in (EdgeIPs) | project TimeGenerated, IP = SourceIP, Surface = \"Firewall\", What = strcat(DeviceVendor, \" \", Activity, \" to \", DestinationIP, \":\", DestinationPort, \" \", DeviceAction), Account = \"\", Success = false),\n  (EmailEvents | where TimeGenerated > ago(lookback) and SenderIPv4 in (EdgeIPs) | project TimeGenerated, IP = SenderIPv4, Surface = \"Email\", What = strcat(SenderFromAddress, \" to \", RecipientEmailAddress, \": \", DeliveryAction), Account = RecipientEmailAddress, Success = false);\nOther\n| summarize OtherHits = count(), Surfaces = make_set(Surface, 8), Seen = make_set(What, 5), Accounts = make_set_if(Account, isnotempty(Account), 10),\n    SignInSucceeded = countif(Success) > 0, OtherFirst = min(TimeGenerated), OtherLast = max(TimeGenerated) by IP\n| join kind=inner Edge on IP\n| extend Severity = iff(SignInSucceeded, \"High\", \"Medium\")\n// Teach: what happened, in order, and what to do.\n| extend Story = substring(strcat(\"Two surfaces, one visitor. Edge Shield \", iff(Basis == \"observed\", \"blocked an address DugganUSA sensors had seen attacking\", \"acted on an address DugganUSA lists\"), \" \", EdgeHits, \" times at your website (\", strcat_array(EdgeTried, \", \"), iff(array_length(Cves) > 0, strcat(\"; CVEs \", strcat_array(Cves, \", \")), \"\"), \"). The same address then showed up in \", strcat_array(Surfaces, \", \"), \": \", strcat_array(Seen, \" | \"), \". \",\n    iff(SignInSucceeded, \"A sign-in from this address SUCCEEDED. Treat the account as compromised: revoke its sessions, reset its credentials and check what it did.\",\n      \"Nothing from this address succeeded in these logs: your controls held. Blocking it in Conditional Access (named locations) or your firewall closes the second door too.\")), 0, 4800)\n| extend Account = tostring(Accounts[0]), timestamp = OtherLast\n| project timestamp, IP, Severity, Story, EdgeHits, EdgeFirst, EdgeLast, OtherHits, OtherFirst, OtherLast, Surfaces = strcat_array(Surfaces, \", \"), Accounts = strcat_array(Accounts, \", \"), Account, Cves = strcat_array(Cves, \", \"), Basis\n",
+        "version": 2,
+        "tags": [
+          {
+            "name": "description",
+            "value": "Addresses Edge Shield blocked or trapped at your website that also appear on another surface you log (sign-ins, Microsoft 365, Azure, endpoints, firewalls, email), last 7 days. Reads your own logs only."
+          },
+          {
+            "name": "tactics",
+            "value": "Reconnaissance,InitialAccess,CredentialAccess"
+          }
+        ]
+      }
+    },
+    {
+      "condition": "[parameters('EnableUsageAttribution')]",
+      "apiVersion": "2020-06-01",
+      "name": "pid-fe74c0da-cee3-4600-93fe-5a5423e61145",
+      "type": "Microsoft.Resources/deployments",
+      "properties": {
+        "mode": "Incremental",
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "resources": []
+        }
+      }
+    }
+  ],
+  "outputs": {}
+}

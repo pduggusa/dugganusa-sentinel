@@ -1,0 +1,36 @@
+// DUSA - Edge Shield address on another surface
+// One case per address that Edge Shield blocked or trapped at your website AND that then appears on another
+// surface you log: Entra sign-ins, Microsoft 365, Azure, endpoints, firewalls or email. Two surfaces, one visitor.
+// A single edge reading never raises a case. Edge decisions arrive in DugganUSAEdgeDecisions_CL when you send
+// Edge Shield logs to this workspace; without that table, or without the other logs, the rule finds nothing.
+let lookback = 7d;
+// Every address Edge Shield acted on, with what it tried.
+let Edge = union isfuzzy=true
+  (datatable(TimeGenerated:datetime, ClientIP:string, Kind:string, Method:string, Host:string, Path:string, Ttp:string, Cve:string, HeldBasis:string)[]),
+  (DugganUSAEdgeDecisions_CL | where TimeGenerated > ago(lookback) | where Kind in ("block", "canary"))
+  | where isnotempty(ClientIP)
+  | summarize EdgeHits = count(), EdgeFirst = min(TimeGenerated), EdgeLast = max(TimeGenerated),
+      EdgeTried = make_set(trim(" ", strcat(Method, " ", Host, Path)), 5), Ttps = make_set_if(Ttp, isnotempty(Ttp), 5), Cves = make_set_if(Cve, isnotempty(Cve), 5),
+      Basis = take_any(HeldBasis) by IP = ClientIP;
+let EdgeIPs = Edge | project IP;
+// The same address on your other surfaces. Missing tables are skipped.
+let Other = union isfuzzy=true
+  (datatable(TimeGenerated:datetime, IP:string, Surface:string, What:string, Account:string, Success:bool)[]),
+  (SigninLogs | where TimeGenerated > ago(lookback) and IPAddress in (EdgeIPs) | project TimeGenerated, IP = IPAddress, Surface = "Entra sign-in", What = strcat(UserPrincipalName, " to ", AppDisplayName, iff(ResultType == "0", ": succeeded", strcat(": failed ", ResultType))), Account = UserPrincipalName, Success = ResultType == "0"),
+  (AADNonInteractiveUserSignInLogs | where TimeGenerated > ago(lookback) and IPAddress in (EdgeIPs) | project TimeGenerated, IP = IPAddress, Surface = "Entra sign-in (non-interactive)", What = strcat(UserPrincipalName, " to ", AppDisplayName, iff(ResultType == "0", ": succeeded", strcat(": failed ", ResultType))), Account = UserPrincipalName, Success = ResultType == "0"),
+  (OfficeActivity | where TimeGenerated > ago(lookback) and ClientIP in (EdgeIPs) | project TimeGenerated, IP = ClientIP, Surface = "Microsoft 365", What = strcat(UserId, " ", Operation), Account = UserId, Success = false),
+  (AzureActivity | where TimeGenerated > ago(lookback) and CallerIpAddress in (EdgeIPs) | project TimeGenerated, IP = CallerIpAddress, Surface = "Azure", What = strcat(Caller, " ", OperationNameValue, " ", ActivityStatusValue), Account = Caller, Success = false),
+  (DeviceNetworkEvents | where TimeGenerated > ago(lookback) and RemoteIP in (EdgeIPs) | project TimeGenerated, IP = RemoteIP, Surface = "Endpoint", What = strcat(DeviceName, " ", ActionType, " ", InitiatingProcessFileName), Account = "", Success = false),
+  (CommonSecurityLog | where TimeGenerated > ago(lookback) and SourceIP in (EdgeIPs) | project TimeGenerated, IP = SourceIP, Surface = "Firewall", What = strcat(DeviceVendor, " ", Activity, " to ", DestinationIP, ":", DestinationPort, " ", DeviceAction), Account = "", Success = false),
+  (EmailEvents | where TimeGenerated > ago(lookback) and SenderIPv4 in (EdgeIPs) | project TimeGenerated, IP = SenderIPv4, Surface = "Email", What = strcat(SenderFromAddress, " to ", RecipientEmailAddress, ": ", DeliveryAction), Account = RecipientEmailAddress, Success = false);
+Other
+| summarize OtherHits = count(), Surfaces = make_set(Surface, 8), Seen = make_set(What, 5), Accounts = make_set_if(Account, isnotempty(Account), 10),
+    SignInSucceeded = countif(Success) > 0, OtherFirst = min(TimeGenerated), OtherLast = max(TimeGenerated) by IP
+| join kind=inner Edge on IP
+| extend Severity = iff(SignInSucceeded, "High", "Medium")
+// Teach: what happened, in order, and what to do.
+| extend Story = substring(strcat("Two surfaces, one visitor. Edge Shield ", iff(Basis == "observed", "blocked an address DugganUSA sensors had seen attacking", "acted on an address DugganUSA lists"), " ", EdgeHits, " times at your website (", strcat_array(EdgeTried, ", "), iff(array_length(Cves) > 0, strcat("; CVEs ", strcat_array(Cves, ", ")), ""), "). The same address then showed up in ", strcat_array(Surfaces, ", "), ": ", strcat_array(Seen, " | "), ". ",
+    iff(SignInSucceeded, "A sign-in from this address SUCCEEDED. Treat the account as compromised: revoke its sessions, reset its credentials and check what it did.",
+      "Nothing from this address succeeded in these logs: your controls held. Blocking it in Conditional Access (named locations) or your firewall closes the second door too.")), 0, 4800)
+| extend Account = tostring(Accounts[0]), timestamp = OtherLast
+| project timestamp, IP, Severity, Story, EdgeHits, EdgeFirst, EdgeLast, OtherHits, OtherFirst, OtherLast, Surfaces = strcat_array(Surfaces, ", "), Accounts = strcat_array(Accounts, ", "), Account, Cves = strcat_array(Cves, ", "), Basis

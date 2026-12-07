@@ -2,6 +2,14 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.11.0] - 2026-12-07
+
+### Added — DUSA + Edge Shield: one visitor, two surfaces
+- New analytic rule **DUSA - Edge Shield address on another surface** (`Solution/Analytic Rules/dusa-edge-shield-second-surface.json`) and hunting query (`Solution/Hunting Queries/dugganusa-edge-shield-second-surface.kql`, 7 days). One case per address that Edge Shield blocked or trapped at your website and that also appears in Entra sign-ins, Microsoft 365, Azure, endpoints, firewalls or email. High when a sign-in from it succeeded, otherwise Medium; never from a single edge reading. The case tells the story in plain words and says what to do. Checked in DugganUSA's workspace: 0 cases on real data over 30 days (no edge attacker reached another surface), and a synthetic sign-in from a real edge-blocked address produced Medium (failed) and High (succeeded) as designed.
+
+### Verified — evidence snapshot end to end
+- 1.10.0's evidence snapshot ran on a live case in DugganUSA's workspace: enrichment, related cases, then the snapshot with 1,139 Edge Shield rows. The test case was labeled `DUSA-test` and closed.
+
 ## [1.10.0] - 2026-12-07
 
 Redeploy the enrich playbook and the repeating case pattern rule to pick these up. Saved parameter files keep working: `EvidenceRows` defaults to 25.
