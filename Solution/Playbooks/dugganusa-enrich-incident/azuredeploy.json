@@ -104,6 +104,13 @@
         "description": "true (default): also create the automation rule \"DUSA - enrich new incidents\" (when an incident is created, no conditions, run this playbook). false: create the playbook only and attach it yourself."
       }
     },
+    "SentinelCanRunPlaybooksHere": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Set true if Microsoft Sentinel already has permission to run playbooks in this resource group (Automation > Manage playbook permissions). Then the automation rule is created without SentinelServicePrincipalObjectId. If neither is set, the playbook still installs and the deployment output says the one step left; it no longer fails."
+      }
+    },
     "SentinelServicePrincipalObjectId": {
       "type": "string",
       "defaultValue": "",
@@ -1372,7 +1379,7 @@
       }
     },
     {
-      "condition": "[parameters('CreateAutomationRule')]",
+      "condition": "[and(parameters('CreateAutomationRule'), or(not(empty(parameters('SentinelServicePrincipalObjectId'))), parameters('SentinelCanRunPlaybooksHere')))]",
       "type": "Microsoft.SecurityInsights/automationRules",
       "apiVersion": "2024-09-01",
       "scope": "[concat('Microsoft.OperationalInsights/workspaces/', parameters('WorkspaceName'))]",
@@ -1424,7 +1431,7 @@
     },
     "automationRule": {
       "type": "string",
-      "value": "[if(parameters('CreateAutomationRule'), 'DUSA - enrich new incidents (created)', 'not created: attach the playbook with an automation rule yourself')]"
+      "value": "[if(not(parameters('CreateAutomationRule')), 'not created (CreateAutomationRule=false): attach the playbook with an automation rule yourself', if(or(not(empty(parameters('SentinelServicePrincipalObjectId'))), parameters('SentinelCanRunPlaybooksHere')), 'DUSA - enrich new incidents (created)', 'NOT created yet, one step left: Sentinel > Automation > Manage playbook permissions > tick this resource group > Apply, then redeploy with SentinelCanRunPlaybooksHere=true'))]"
     },
     "sentinelPlaybookPermission": {
       "type": "string",

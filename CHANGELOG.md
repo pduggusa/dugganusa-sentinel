@@ -2,6 +2,16 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.12.1] - 2026-12-07
+
+### Fixed — first installs failed with the default settings
+Found by installing 1.9.1 into a fresh test workspace with the defaults, then upgrading to 1.12.0, the way a new customer would. Both bugs were in every version up to 1.12.0; our own workspace never showed them because it was set up by hand first.
+- **`DUSA-Report-Feed-Hit` failed on every fresh install** ("The API connection 'azuresentinel' is not configured to support managed identity"). Its Sentinel connection now uses managed identity, like the enrich playbook's.
+- **`DUSA-Enrich-Incident` failed when `SentinelServicePrincipalObjectId` was left empty** (the default): the automation rule needs Microsoft Sentinel's permission on the resource group, and its absence failed the whole deployment. The playbook now always installs; the automation rule is created when you give Sentinel's ID or set the new **`SentinelCanRunPlaybooksHere=true`** (permission already granted in Automation > Manage playbook permissions). Otherwise the deployment output names the one step left.
+
+### Upgrading
+Press Deploy to Azure again on the same resource group with the same names. Pieces are updated in place; nothing is duplicated (checked: 1.9.1 to 1.12.1 left one of each playbook, connection, rule and workbook). Redeploying with Sentinel's ID a second time also succeeds.
+
 ## [1.12.0] - 2026-12-07
 
 ### Added — customer report
