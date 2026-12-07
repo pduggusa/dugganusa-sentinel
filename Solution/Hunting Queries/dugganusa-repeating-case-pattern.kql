@@ -4,15 +4,25 @@
 // cases' alert entities that holds a DugganUSA indicator. Three or more cases per key.
 // The analytic rule of the same name runs this daily over 14 days (the longest a scheduled rule can look back).
 // Change lookback to 90d to see further; your workspace's retention is the limit.
+// Settings. lookback: how far back to read incidents (a scheduled rule can look back 14 days at most).
+// min_cases: how many cases must share one key before anything is raised.
 let lookback = 30d;
 let min_cases = 3;
+// How indicators from the DugganUSA feed are recognized in ThreatIntelIndicators (our STIX identity).
 let dugganusa_identity = "identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d";
+// Suffixes where the registrable domain has three labels: shop.example.co.uk groups as example.co.uk.
 let two_part = dynamic(["co.uk","org.uk","ac.uk","gov.uk","me.uk","net.uk","com.au","net.au","org.au","edu.au","gov.au","co.nz","org.nz","co.jp","ne.jp","or.jp","co.kr","com.br","com.cn","com.hk","com.mx","com.sg","com.tr","com.tw","co.in","co.za","co.il","com.ar","com.ua","com.pl","com.ru","co.id","com.my","com.vn","com.ph"]);
+// Public DNS resolvers and their /24s never become keys: every network talks to them.
 let resolvers = dynamic(["1.1.1.1","1.0.0.1","8.8.8.8","8.8.4.4","9.9.9.9","149.112.112.112","208.67.222.222","208.67.220.220"]);
 let resolver_nets = dynamic(["1.1.1.0/24","1.0.0.0/24","8.8.8.0/24","8.8.4.0/24","9.9.9.0/24","149.112.112.0/24","208.67.222.0/24","208.67.220.0/24"]);
+// Labels that name a behavior, not a family or actor. Grouping on these would tie unrelated cases together.
 let generic = dynamic(["config_probe","agent_config_probe","wordpress_scan","admin_scan","scanner","brute_force","brute-force","recon","botnet","c2","phishing","malware","unknown","generic"]);
+// Reserved and documentation names never become keys.
 let noise_dom = (d:string) { d endswith ".invalid" or d endswith ".test" or d endswith ".example" or d endswith ".localhost" or d in ("example.com", "example.net", "example.org") };
+// reg(): the registrable domain, so a.example.com and b.example.com group as example.com.
 let reg = (d:string) { let p = split(d, "."); let n = array_length(p); iff(n >= 3 and strcat_array(array_slice(p, n - 2, n - 1), ".") in (two_part), strcat_array(array_slice(p, n - 3, n - 1), "."), strcat_array(array_slice(p, n - 2, n - 1), ".")) };
+// Inc: the latest version of every incident in the window. This rule's own cases and First Look cases
+// are left out, so the rule never groups its own output.
 let Inc = SecurityIncident
   | where TimeGenerated > ago(lookback)
   | summarize arg_max(TimeGenerated, *) by IncidentNumber
@@ -33,10 +43,13 @@ let HeldKeys = toscalar(ThreatIntelIndicators
   | where SourceSystem has "DugganUSA" or tostring(Data.created_by_ref) == dugganusa_identity
   | where ObservableKey in ("ipv4-addr:value", "domain-name:value")
   | summarize arg_max(TimeGenerated, *) by Id
+  // Revoked or expired indicators never make a key.
   | where IsDeleted == false and IsActive == true
   | extend V = tolower(tostring(ObservableValue))
   | extend Key = iff(ObservableKey == "ipv4-addr:value", strcat("DUSA-net:", format_ipv4_mask(V, 24)), strcat("DUSA-dom:", reg(V)))
   | summarize make_set(Key, 200000));
+// FromEntities: the IPs and domains in each case's alerts, turned into the same key shapes,
+// kept only when HeldKeys holds them.
 let FromEntities = Inc
   | mv-expand AlertId = AlertIds to typeof(string)
   | join kind=inner (SecurityAlert | where TimeGenerated > ago(lookback) | summarize arg_max(TimeGenerated, Entities) by SystemAlertId) on $left.AlertId == $right.SystemAlertId
@@ -47,10 +60,13 @@ let FromEntities = Inc
   | extend Key = case(IpOk and format_ipv4_mask(Ip, 24) !in (resolver_nets), strcat("DUSA-net:", format_ipv4_mask(Ip, 24)), D contains "." and not(noise_dom(D)), strcat("DUSA-dom:", reg(D)), "")
   | where isnotempty(Key) and Key in (HeldKeys)
   | project IncidentNumber, Key;
+// One row per case and key, whichever path found it, joined to the case's status, classification and date.
 union FromLabels, FromEntities
 | distinct IncidentNumber, Key
 | join kind=inner (Inc | project IncidentNumber, Status, Classification, CreatedTime) on IncidentNumber
 | order by IncidentNumber asc
+// Per key: how many cases, how many are still open, how your team closed the rest,
+// the first and last dates, and the case list (up to 50).
 | summarize
     Cases = count(),
     Open = countif(Status != "Closed"),
@@ -61,10 +77,14 @@ union FromLabels, FromEntities
     LastCase = max(CreatedTime),
     CaseList = make_list(strcat("#", IncidentNumber, " ", Status, iff(Status == "Closed", strcat(" (", Classification, ")"), "")), 50)
     by Key
+// Only keys shared by min_cases or more cases raise anything.
 | where Cases >= min_cases
+// Split the key into its type (net, dom, fam, tool) and value.
 | extend KeyType = extract("^DUSA-([a-z]+):", 1, Key), KeyValue = substring(Key, indexof(Key, ":") + 1)
 | extend CaseNumbers = strcat_array(CaseList, ", ")
+// DomainName and MalwareName feed the rule's entity mapping, so the new case links to the domain or family.
 | extend DomainName = iff(KeyType == "dom", KeyValue, ""), MalwareName = iff(KeyType == "fam", KeyValue, "")
+// The newest case's time is the alert time.
 | extend timestamp = LastCase
 | project timestamp, Key, KeyType, KeyValue, Cases, Open, Closed, TruePositive, BenignOrFalse, FirstCase, LastCase, CaseNumbers, DomainName, MalwareName
 | order by Cases desc
