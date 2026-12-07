@@ -2,7 +2,12 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
-## [Unreleased]
+## [1.10.0] - 2026-12-07
+
+Redeploy the enrich playbook and the repeating case pattern rule to pick these up. Saved parameter files keep working: `EvidenceRows` defaults to 25.
+
+### Added — evidence snapshot in every real case
+- `DUSA-Enrich-Incident` writes a fourth comment, **DUSA - evidence snapshot**: the log rows in your own workspace that name an indicator DugganUSA holds in this case, from 24 hours before the first activity to 1 hour after the last. Searched, whichever you have: SigninLogs, AADNonInteractiveUserSignInLogs, DeviceNetworkEvents, CommonSecurityLog, OfficeActivity, AzureActivity, EmailEvents and Edge Shield decisions (`DugganUSAEdgeDecisions_CL`). Copied into the case so the record outlives your log retention. Every cell is HTML-escaped and cut at 300 characters. Not-held, unknown, adjacent-only and block-coverage indicators never search your logs. New parameter `EvidenceRows` (default 25, at most 50, 0 = off). Cases labeled `DUSA-test` are skipped. Read with the playbook's Log Analytics Reader identity; nothing is sent to DugganUSA. Checked live in DugganUSA's workspace: one held address returned 1,139 Edge Shield rows in its window.
 
 ### Changed — the repeating case pattern query explains itself
 - `Solution/Analytic Rules/dusa-repeating-case-pattern.json` (the rule and its 30-day hunting query) and `Solution/Hunting Queries/dugganusa-repeating-case-pattern.kql` now carry a plain comment on every block: what each setting does, why resolvers, behaviors and reserved names never become keys, where keys come from, and what each output column is for. Comments only: the same query, the same results (checked side by side in a live workspace). Nothing to redeploy unless you want the comments in your copy.

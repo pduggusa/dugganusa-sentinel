@@ -124,6 +124,7 @@ Not installed by the template: `dugganusa-tor-relay-match.kql` matches connectio
 4. It tags the incident `DUSA:<verdict>`, so automation rules, queues and workbooks can filter on our verdict, and adds group keys (`DUSA-net:`, `DUSA-dom:`, `DUSA-fam:`, `DUSA-tool:`) that link it to related cases (see below).
 5. In `tag-and-raise` mode, it raises severity to **High** only when an indicator is DugganUSA **observed** (our sensors) or **curated** (our research) at or above the confidence floor (default 80), and says why in a comment. It **never lowers severity and never closes an incident.**
 6. It writes one more comment, **DUSA - related cases (open and closed)**: what was done last time this came up, and the other cases it is linked to (1.8.0, below).
+7. It writes an **evidence snapshot** (1.10.0): the log rows in your own workspace that name an indicator DugganUSA holds in this case (sign-ins, device network events, firewall logs, Office, Azure activity, email and Edge Shield decisions, whichever you have), from 24 hours before the first activity to 1 hour after the last, copied into the case so the record outlives your log retention. `EvidenceRows` sets how many (default 25, at most 50, 0 = off). It reads your workspace only and sends nothing to DugganUSA. Cases labeled `DUSA-test` are skipped.
 
 | Verdict | Meaning |
 |---|---|
@@ -262,7 +263,7 @@ As of 1.7.0 the default Logic App name is `DUSA-Report-Feed-Hit`. If you deploye
 Everything that reaches DugganUSA from this pack, and nothing else:
 
 - **The TAXII connector** pulls the feed with your key. We see your key's requests, as for any feed client.
-- **`DUSA-Enrich-Incident`** sends one lookup per indicator: a public IP, a domain (for a URL, only its host) or a file hash, with your key and the header `User-Agent: DUSA-Enrich-Incident/1.9.1`.
+- **`DUSA-Enrich-Incident`** sends one lookup per indicator: a public IP, a domain (for a URL, only its host) or a file hash, with your key and the header `User-Agent: DUSA-Enrich-Incident/1.10.0`.
 - **`DUSA-Report-Feed-Hit`** (opt-in) sends only values that exactly match a DugganUSA indicator (above), with your key and `User-Agent: DUSA-Report-Hit/1.9.1`.
 - **`DUSA-First-Look`**, the analytic rules, the repeating-pattern rule and the related-cases search make **no** calls to DugganUSA. They read only your workspace.
 

@@ -117,6 +117,15 @@
       "metadata": {
         "description": "true (default): include Microsoft's partner usage attribution, an empty deployment named pid-d1e6d6eb-ee9a-44ea-89c7-e438b9afb7f7 that tells Microsoft these resources came from a DugganUSA template. It deploys nothing and sends DugganUSA none of your data. false: leave it out."
       }
+    },
+    "EvidenceRows": {
+      "type": "int",
+      "defaultValue": 25,
+      "minValue": 0,
+      "maxValue": 50,
+      "metadata": {
+        "description": "Evidence snapshot: how many log rows to copy into the case. The playbook searches your own workspace (sign-ins, device network events, firewall logs, Office, Azure activity, email and Edge Shield decisions, whichever you have) for rows that name an indicator DugganUSA holds in this case, from 24 hours before the case's first activity to 1 hour after its last, and writes them into the case as a comment, so the record outlives your log retention. Nothing is sent to DugganUSA. Cases labeled DUSA-test are skipped. Default 25, at most 50. 0 turns it off."
+      }
     }
   },
   "resources": [
@@ -195,6 +204,10 @@
             "WorkspaceId": {
               "type": "String",
               "defaultValue": "[reference(resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName')), '2022-10-01').customerId]"
+            },
+            "EvidenceRows": {
+              "type": "Int",
+              "defaultValue": "[parameters('EvidenceRows')]"
             }
           },
           "triggers": {
@@ -546,7 +559,7 @@
                         "headers": {
                           "Authorization": "@{concat('Bearer ', body('Get_DugganUSA_key')?['value'])}",
                           "Accept": "application/json",
-                          "User-Agent": "DUSA-Enrich-Incident/1.9.1"
+                          "User-Agent": "DUSA-Enrich-Incident/1.10.0"
                         },
                         "retryPolicy": {
                           "type": "fixed",
@@ -1130,6 +1143,102 @@
                         }
                       }
                     }
+                  }
+                },
+                "Condition_evidence": {
+                  "type": "If",
+                  "runAfter": {
+                    "Condition_related": [
+                      "Succeeded",
+                      "Failed",
+                      "TimedOut",
+                      "Skipped"
+                    ]
+                  },
+                  "description": "Evidence snapshot: log rows in your own workspace that name an indicator DugganUSA holds in this case, copied into the case so the record outlives log retention. Off when EvidenceRows is 0; skipped for cases labeled DUSA-test.",
+                  "expression": {
+                    "and": [
+                      {
+                        "greater": [
+                          "@parameters('EvidenceRows')",
+                          0
+                        ]
+                      },
+                      {
+                        "not": {
+                          "contains": [
+                            "@string(coalesce(triggerBody()?['object']?['properties']?['labels'], json('[]')))",
+                            "\"labelName\":\"DUSA-test\""
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "Query_evidence": {
+                      "type": "Http",
+                      "description": "One Log Analytics query against your own workspace with the playbook's managed identity (Log Analytics Reader). Searches only for indicators DugganUSA holds in this case.",
+                      "inputs": {
+                        "method": "POST",
+                        "uri": "https://api.loganalytics.io/v1/workspaces/@{parameters('WorkspaceId')}/query",
+                        "headers": {
+                          "Content-Type": "application/json"
+                        },
+                        "body": {
+                          "query": "let n = @{parameters('EvidenceRows')};\nlet esc = (s:string) { replace_string(replace_string(replace_string(replace_string(s, '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '\"', '&quot;') };\nlet rows = todynamic(base64_decode_tostring('@{base64(string(variables('Rows')))}'));\n// Only indicators DugganUSA holds in this case. Not-held and unknown never search your logs.\nlet held = toscalar(print r = rows | mv-expand r | where tostring(r.verdict) !in ('not-held', 'unknown', 'adjacent-only', 'block-coverage') | summarize make_set(tolower(tostring(r.value))));\nlet vals = iff(array_length(held) == 0, dynamic(['dusa-none.invalid']), held);\nlet start_at = coalesce(todatetime('@{triggerBody()?['object']?['properties']?['firstActivityTimeUtc']}'), now() - 1d);\nlet end_at = coalesce(todatetime('@{triggerBody()?['object']?['properties']?['lastActivityTimeUtc']}'), now());\nlet t0 = start_at - 24h;\nlet t1 = end_at + 1h;\n// Each leg is one log you may have. Missing tables are skipped (isfuzzy).\nlet E = union isfuzzy=true\n  (datatable(TimeGenerated:datetime, Source:string, Match:string, Row:string)[]),\n  (SigninLogs | where TimeGenerated between (t0 .. t1) and IPAddress in (vals) | project TimeGenerated, Source = 'SigninLogs', Match = IPAddress, Row = strcat(UserPrincipalName, ' | ', AppDisplayName, ' | result ', ResultType, ' | ', ConditionalAccessStatus)),\n  (AADNonInteractiveUserSignInLogs | where TimeGenerated between (t0 .. t1) and IPAddress in (vals) | project TimeGenerated, Source = 'AADNonInteractiveUserSignInLogs', Match = IPAddress, Row = strcat(UserPrincipalName, ' | ', AppDisplayName, ' | result ', ResultType)),\n  (DeviceNetworkEvents | where TimeGenerated between (t0 .. t1) and (RemoteIP in (vals) or tolower(RemoteUrl) has_any (vals)) | project TimeGenerated, Source = 'DeviceNetworkEvents', Match = iff(RemoteIP in (vals), RemoteIP, RemoteUrl), Row = strcat(DeviceName, ' | ', ActionType, ' | ', InitiatingProcessFileName, ' | ', RemoteUrl, ' ', RemoteIP, ':', RemotePort)),\n  (CommonSecurityLog | where TimeGenerated between (t0 .. t1) and (SourceIP in (vals) or DestinationIP in (vals)) | project TimeGenerated, Source = 'CommonSecurityLog', Match = iff(SourceIP in (vals), SourceIP, DestinationIP), Row = strcat(DeviceVendor, ' ', DeviceProduct, ' | ', Activity, ' | ', SourceIP, ' -> ', DestinationIP, ':', DestinationPort, ' | ', DeviceAction)),\n  (OfficeActivity | where TimeGenerated between (t0 .. t1) and ClientIP in (vals) | project TimeGenerated, Source = 'OfficeActivity', Match = ClientIP, Row = strcat(UserId, ' | ', Operation, ' | ', OfficeWorkload)),\n  (AzureActivity | where TimeGenerated between (t0 .. t1) and CallerIpAddress in (vals) | project TimeGenerated, Source = 'AzureActivity', Match = CallerIpAddress, Row = strcat(Caller, ' | ', OperationNameValue, ' | ', ActivityStatusValue)),\n  (EmailEvents | where TimeGenerated between (t0 .. t1) and (SenderIPv4 in (vals) or tolower(SenderFromDomain) in (vals)) | project TimeGenerated, Source = 'EmailEvents', Match = iff(SenderIPv4 in (vals), SenderIPv4, SenderFromDomain), Row = strcat(SenderFromAddress, ' -> ', RecipientEmailAddress, ' | ', DeliveryAction, ' | ', Subject)),\n  (DugganUSAEdgeDecisions_CL | where TimeGenerated between (t0 .. t1) and ClientIP in (vals) | project TimeGenerated, Source = 'Edge Shield', Match = ClientIP, Row = strcat(Kind, ' | ', Method, ' ', Host, Path, ' | ', Ttp, ' ', Cve));\nlet Total = toscalar(E | count);\nlet ByLog = toscalar(E | summarize c = count() by Source | order by c desc | extend s = strcat(Source, ' ', c) | summarize strcat_array(make_list(s), ', '));\nlet Lines = toscalar(E | order by TimeGenerated asc | take n | extend L = strcat('<tr><td>', format_datetime(TimeGenerated, 'yyyy-MM-dd HH:mm:ss'), '</td><td>', esc(Source), '</td><td>', esc(Match), '</td><td>', esc(substring(Row, 0, 300)), '</td></tr>') | summarize strcat_array(make_list(L, 50), ''));\nprint Total = Total, Shown = min_of(Total, n), ByLog = coalesce(ByLog, 'none'), Html = iff(Total == 0, '', strcat('<table><tr><th>Time (UTC)</th><th>Log</th><th>Matched</th><th>Row</th></tr>', Lines, '</table>')), Held = array_length(held), From = format_datetime(t0, 'yyyy-MM-dd HH:mm'), To = format_datetime(t1, 'yyyy-MM-dd HH:mm')"
+                        },
+                        "authentication": {
+                          "type": "ManagedServiceIdentity",
+                          "audience": "https://api.loganalytics.io"
+                        }
+                      }
+                    },
+                    "Comment_evidence": {
+                      "type": "ApiConnection",
+                      "runAfter": {
+                        "Query_evidence": [
+                          "Succeeded"
+                        ]
+                      },
+                      "inputs": {
+                        "host": {
+                          "connection": {
+                            "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                          }
+                        },
+                        "method": "post",
+                        "path": "/Incidents/Comment",
+                        "body": {
+                          "incidentArmId": "@triggerBody()?['object']?['id']",
+                          "message": "<p><b>DUSA - evidence snapshot</b>, @{utcNow()}</p><p>Log rows in your workspace that name one of the @{body('Query_evidence')?['tables']?[0]?['rows']?[0]?[4]} indicator(s) DugganUSA holds in this case, @{body('Query_evidence')?['tables']?[0]?['rows']?[0]?[5]} to @{body('Query_evidence')?['tables']?[0]?['rows']?[0]?[6]} UTC (24 hours before the first activity to 1 hour after the last): <b>@{body('Query_evidence')?['tables']?[0]?['rows']?[0]?[0]} found</b> (@{body('Query_evidence')?['tables']?[0]?['rows']?[0]?[2]}), the first @{body('Query_evidence')?['tables']?[0]?['rows']?[0]?[1]} below.</p>@{body('Query_evidence')?['tables']?[0]?['rows']?[0]?[3]}<p><small>Kept with the case so the record outlives your log retention. Searched: SigninLogs, AADNonInteractiveUserSignInLogs, DeviceNetworkEvents, CommonSecurityLog, OfficeActivity, AzureActivity, EmailEvents and Edge Shield decisions; logs you do not have are skipped, so 0 found means none in the logs you have. Read from your own workspace with the playbook's own identity; nothing is sent to DugganUSA. Cells are cut at 300 characters.</small></p>"
+                        }
+                      }
+                    },
+                    "Comment_evidence_failed": {
+                      "type": "ApiConnection",
+                      "runAfter": {
+                        "Query_evidence": [
+                          "Failed",
+                          "TimedOut"
+                        ]
+                      },
+                      "inputs": {
+                        "host": {
+                          "connection": {
+                            "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                          }
+                        },
+                        "method": "post",
+                        "path": "/Incidents/Comment",
+                        "body": {
+                          "incidentArmId": "@triggerBody()?['object']?['id']",
+                          "message": "<p><b>DUSA - evidence snapshot</b>: could not search this workspace (HTTP @{coalesce(outputs('Query_evidence')?['statusCode'], 0)}). This means unknown, not &quot;no evidence&quot;. The playbook needs Log Analytics Reader on the workspace (deploy with GrantResponderRole=true, or grant it by hand).</p>"
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
                   }
                 }
               }
