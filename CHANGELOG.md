@@ -7,6 +7,9 @@ All notable changes to the DugganUSA Microsoft Sentinel Connector are documented
 ### Changed — the repeating case pattern query explains itself
 - `Solution/Analytic Rules/dusa-repeating-case-pattern.json` (the rule and its 30-day hunting query) and `Solution/Hunting Queries/dugganusa-repeating-case-pattern.kql` now carry a plain comment on every block: what each setting does, why resolvers, behaviors and reserved names never become keys, where keys come from, and what each output column is for. Comments only: the same query, the same results (checked side by side in a live workspace). Nothing to redeploy unless you want the comments in your copy.
 
+### Fixed — test cases never form a pattern
+- Cases titled `DUSA TEST` or containing `verification test` are left out of the repeating case pattern rule and hunting query. Our own enrich-playbook test cases had formed four patterns in DugganUSA's workspace. Title your test cases `DUSA TEST` and they are skipped.
+
 ## [1.9.1] - 2026-12-06
 
 Two fixes. Nothing to change in saved parameter files; redeploy the playbooks and re-save any hunting query or rule you copied by hand.
