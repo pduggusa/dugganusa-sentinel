@@ -2,6 +2,13 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.12.0] - 2026-12-07
+
+### Added — customer report
+- **DUSA - DugganUSA report** workbook now ships with the Deploy to Azure path (`Solution/Workbooks/azuredeploy.json`); before this it existed only in the Content hub submission, so template customers had no report.
+- The 30-day lookback now answers each indicator: outcome (signed in / reached you with no case / case raised / blocked at your edge), what it is in plain words, where it showed up, and what to do. It now reads website surfaces (Edge Shield, Azure Front Door, Application Gateway, App Service, IIS), where most feed addresses arrive first; in DugganUSA's workspace every match was there.
+- New **Cases** section: every case DugganUSA raised or enriched, open and closed, with classification, time to close and the team's closing note. `DUSA-test` cases are excluded.
+
 ## [1.11.0] - 2026-12-07
 
 ### Added — DUSA + Edge Shield: one visitor, two surfaces

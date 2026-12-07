@@ -235,6 +235,17 @@ They look for keys and tokens in recognized formats in the tables where they usu
 
 Why it exists: on 2026-12-03 our own 1.6.0 playbook wrote a DugganUSA key into its Logic App definition. We caught it in testing and rotated the key, then built the detection. Sweeping our own container and diagnostics logs (3.1 million lines over 30 days) found no secrets. A synthetic test confirmed the rule finds every one of these formats, and that none of the 16 test alerts, their incidents or their entities carried a secret or any fragment of one beyond the hint.
 
+## Customer report: DUSA - DugganUSA report (1.12.0)
+
+One Microsoft Sentinel workbook for the report you hand to a manager, an auditor or your client. Deploy it with **Deploy to Azure** on `Solution/Workbooks/azuredeploy.json` (one input: your workspace name) or `az deployment group create -g <rg> --template-file Solution/Workbooks/azuredeploy.json --parameters WorkspaceName=<workspace>`. It reads only your workspace and sends nothing. Pick a time range (30 days by default); **Export** or **Print** gives a PDF.
+
+- **What the feed delivered:** active indicators by type and confidence.
+- **The 30-day lookback, with an answer for each indicator.** Every active DugganUSA IP and domain is re-read against your logs, so an address listed this week is found in last month's logs, before anything could alert on it. Each one gets an outcome: **signed in** (act now), **reached you with no case** (review: nothing alerted), **case raised** (open or closed), or **blocked at your edge**. Each row also says what the indicator is in plain words and what to do. Surfaces read: Entra sign-ins, endpoints, email, DNS, firewalls, Microsoft 365, Azure activity, Azure Front Door, Application Gateway, App Service, IIS and DugganUSA Edge Shield.
+- **Cases:** every case a DugganUSA rule raised or the enrich playbook labeled, open **and closed**, with how it was closed, the time to close and your team's closing note. Test cases (label `DUSA-test`) are left out.
+- **Your website edge:** what Edge Shield blocked, where it came from and what it was after (if you run Edge Shield).
+
+DugganUSA's own workspace, 30 days to 2026-12-07: 212 feed indicators reached us, 202 were stopped at the website edge, 10 became cases, none got past the edge; 14 cases (9 open, 5 closed: 4 benign, 1 false positive), median 0.8 hours to close.
+
 ## Reporting hits (liveness axis)
 
 The playbook **`Solution/Playbooks/dugganusa-report-hit/azuredeploy.json`** (`DUSA-Report-Feed-Hit`, opt-in) closes the **Liveness** axis. Deploy it as a Microsoft Sentinel automation playbook (Logic App), then attach it to an analytics rule (or run it on-demand from an incident). It reports which **DugganUSA indicators** appeared in the incident to `POST /api/v1/feed/hit` (`consumer_kind: sentinel`).
