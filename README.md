@@ -244,7 +244,7 @@ One Microsoft Sentinel workbook for the report you hand to a manager, an auditor
 - **Cases:** every case a DugganUSA rule raised or the enrich playbook labeled, open **and closed**, with how it was closed, the time to close and your team's closing note. Test cases (label `DUSA-test`) are left out.
 - **Your website edge:** what Edge Shield blocked, where it came from and what it was after (if you run Edge Shield).
 
-DugganUSA's own workspace, 30 days to 2026-12-07: 212 feed indicators reached us, 202 were stopped at the website edge, 10 became cases, none got past the edge; 14 cases (9 open, 5 closed: 4 benign, 1 false positive), median 0.8 hours to close.
+DugganUSA's own workspace, 30 days to 2026-12-07, at the default match floor of 80: 171 feed indicators reached us (of 335 addresses in our logs), 161 were stopped at the website edge, 10 became cases, none got past the edge; 14 cases (9 open, 5 closed: 4 benign, 1 false positive), median 0.8 hours to close.
 
 ## Reporting hits (liveness axis)
 
