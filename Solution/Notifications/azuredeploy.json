@@ -1,0 +1,140 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "DUSA - case worth a look: emails you once per new open case at Medium or High (or High only). Edge-only probes are Low by design and never email; cases labelled DUSA-test are skipped. Uses an Azure Monitor alert on your SecurityIncident table: no sign-in or connector consent needed."
+  },
+  "parameters": {
+    "WorkspaceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Your Microsoft Sentinel workspace (in this resource group)."
+      }
+    },
+    "NotifyEmail": {
+      "type": "string",
+      "metadata": {
+        "description": "Who gets the email. Use a shared mailbox or distribution list for a team."
+      }
+    },
+    "MinimumSeverity": {
+      "type": "string",
+      "defaultValue": "Medium",
+      "allowedValues": [
+        "Medium",
+        "High"
+      ],
+      "metadata": {
+        "description": "Medium = Medium and High cases email you (default). High = only High."
+      }
+    },
+    "AlertRuleName": {
+      "type": "string",
+      "defaultValue": "DUSA - case worth a look"
+    },
+    "ActionGroupName": {
+      "type": "string",
+      "defaultValue": "DUSA-notify"
+    }
+  },
+  "variables": {
+    "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('WorkspaceName'))]",
+    "sevList": "[if(equals(parameters('MinimumSeverity'),'High'), '\"High\"', '\"High\", \"Medium\"')]",
+    "query": "[replace(variables('queryTemplate'), '{SEV}', variables('sevList'))]",
+    "queryTemplate": "// DUSA - case worth a look: a NEW case at or above the chosen severity appeared in the last 15 minutes.\n// Edge-only probes are Low/Informational by design, so they never email. Test cases (label DUSA-test) are skipped.\nSecurityIncident\n| summarize arg_min(TimeGenerated, *) by IncidentNumber\n| where ingestion_time() > ago(15m) or TimeGenerated > ago(15m)\n| where Severity in ({SEV})\n| where not(tostring(Labels) has '\"DUSA-test\"')\n| join kind=leftouter (SecurityIncident | summarize arg_max(TimeGenerated, Status) by IncidentNumber | project IncidentNumber, NowStatus = Status) on IncidentNumber\n| where NowStatus != \"Closed\"\n| project IncidentNumber, Title, Severity, CreatedTime, Link = IncidentUrl,\n          Labels = strcat_array(extract_all(@'\"labelName\":\"([^\"]+)\"', tostring(Labels)), \", \")\n",
+    "agShort": "DUSA notify"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Insights/actionGroups",
+      "apiVersion": "2023-01-01",
+      "name": "[parameters('ActionGroupName')]",
+      "location": "Global",
+      "properties": {
+        "groupShortName": "[variables('agShort')]",
+        "enabled": true,
+        "emailReceivers": [
+          {
+            "name": "dusa-notify-email",
+            "emailAddress": "[parameters('NotifyEmail')]",
+            "useCommonAlertSchema": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Insights/scheduledQueryRules",
+      "apiVersion": "2023-12-01",
+      "name": "[parameters('AlertRuleName')]",
+      "location": "[resourceGroup().location]",
+      "kind": "LogAlert",
+      "dependsOn": [
+        "[resourceId('Microsoft.Insights/actionGroups', parameters('ActionGroupName'))]"
+      ],
+      "properties": {
+        "displayName": "[parameters('AlertRuleName')]",
+        "description": "Emails once per new open case at or above the chosen severity. Edge-only probes are Low and never email; DUSA-test cases are skipped.",
+        "severity": 2,
+        "enabled": true,
+        "evaluationFrequency": "PT15M",
+        "windowSize": "PT15M",
+        "scopes": [
+          "[variables('workspaceId')]"
+        ],
+        "criteria": {
+          "allOf": [
+            {
+              "query": "[variables('query')]",
+              "timeAggregation": "Count",
+              "operator": "GreaterThan",
+              "threshold": 0,
+              "dimensions": [
+                {
+                  "name": "IncidentNumber",
+                  "operator": "Include",
+                  "values": [
+                    "*"
+                  ]
+                },
+                {
+                  "name": "Title",
+                  "operator": "Include",
+                  "values": [
+                    "*"
+                  ]
+                },
+                {
+                  "name": "Severity",
+                  "operator": "Include",
+                  "values": [
+                    "*"
+                  ]
+                }
+              ],
+              "failingPeriods": {
+                "numberOfEvaluationPeriods": 1,
+                "minFailingPeriodsToAlert": 1
+              }
+            }
+          ]
+        },
+        "autoMitigate": false,
+        "skipQueryValidation": true,
+        "actions": {
+          "actionGroups": [
+            "[resourceId('Microsoft.Insights/actionGroups', parameters('ActionGroupName'))]"
+          ],
+          "customProperties": {
+            "open": "Defender portal > Incidents, or the Link in this email"
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "result": {
+      "type": "string",
+      "value": "[concat('Done. ', parameters('AlertRuleName'), ' checks every 15 minutes and emails ', parameters('NotifyEmail'), ' once per new open case at ', parameters('MinimumSeverity'), ' or above. Azure sends a one-time \"added to action group\" email first.')]"
+    }
+  }
+}

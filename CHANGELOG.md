@@ -2,6 +2,11 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.13.0] - 2026-12-08
+
+### Added — email when a case is worth a look
+- `Solution/Notifications/azuredeploy.json` (**DUSA - case worth a look**): one email per new open case at Medium or High (or High only). Edge-only probes (Low) and `DUSA-test` cases never email. An Azure Monitor alert on your own SecurityIncident table: no consent step, nothing sent to DugganUSA. DugganUSA's own workspace runs this template.
+
 ## [1.12.2] - 2026-12-07
 
 ### Added — no customer gets stuck

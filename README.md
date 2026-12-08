@@ -246,6 +246,18 @@ One Microsoft Sentinel workbook for the report you hand to a manager, an auditor
 
 DugganUSA's own workspace, 30 days to 2026-12-07, at the default match floor of 80: 171 feed indicators reached us (of 335 addresses in our logs), 161 were stopped at the website edge, 10 became cases, none got past the edge; 14 cases (9 open, 5 closed: 4 benign, 1 false positive), median 0.8 hours to close.
 
+## Email when a case is worth a look (1.13.0)
+
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FSolution%2FNotifications%2Fazuredeploy.json)
+
+`Solution/Notifications/azuredeploy.json` emails you once per **new, open case at Medium or High** severity (or High only). Inputs: your workspace name and an email address (a shared mailbox or list for a team). It is an Azure Monitor alert on your own `SecurityIncident` table, so there is no sign-in, connector or consent step, and nothing is sent to DugganUSA.
+
+- **What does not email:** probes stopped at your website edge are Low by design, and cases labelled `DUSA-test` are skipped. You get the cases that need a person, not the noise.
+- **When:** checked every 15 minutes; one email per case, never repeated.
+- **First email:** Azure sends a one-time "you were added to an action group" email when you deploy.
+- **Cost:** one Azure Monitor log alert rule at a 15-minute frequency (see Azure Monitor pricing; small). Removing it: delete the alert rule **DUSA - case worth a look** and the action group **DUSA-notify**.
+- **Checked:** DugganUSA's own workspace runs this exact template; a Medium test case emailed within 20 minutes.
+
 ## Trying DUSA out, and removing it
 
 **Our templates never create, connect or delete a workspace.** They add named pieces to the workspace you choose, and that is all.
@@ -254,6 +266,7 @@ DugganUSA's own workspace, 30 days to 2026-12-07, at the default match floor of 
 - Logic Apps `DUSA-Enrich-Incident`, `DUSA-Report-Feed-Hit`, `DUSA-First-Look`, and their API connections `azuresentinel-DUSA-*`
 - Automation rule **DUSA - enrich new incidents**; analytic rules starting **DUSA -**
 - Saved searches (Logs > Queries) starting **DUSA -**; workbook **DUSA - DugganUSA report**
+- Alert rule **DUSA - case worth a look** and action group **DUSA-notify**, if you deployed the email
 - The DugganUSA threat intelligence (TAXII) data connector, and the Key Vault secret `dugganusa-api-key` if you let a playbook write it
 Role assignments made for the playbooks stay behind as "Identity not found" entries under the resource group's (and Key Vault's) Access control (IAM) once the Logic Apps are gone: remove them there. Indicators already imported expire on their own valid-until dates.
 
