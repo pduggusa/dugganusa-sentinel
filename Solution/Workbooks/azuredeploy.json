@@ -43,6 +43,10 @@
     "workbookId": {
       "type": "string",
       "value": "[resourceId('Microsoft.Insights/workbooks', guid(variables('workspaceId'), 'dugganusa-report'))]"
+    },
+    "openIt": {
+      "type": "string",
+      "value": "[concat('Open it: Microsoft Sentinel > ', parameters('WorkspaceName'), ' > Threat management > Workbooks > My workbooks > ', parameters('WorkbookDisplayName'))]"
     }
   }
 }

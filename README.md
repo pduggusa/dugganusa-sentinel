@@ -237,7 +237,7 @@ Why it exists: on 2026-12-03 our own 1.6.0 playbook wrote a DugganUSA key into i
 
 ## Customer report: DUSA - DugganUSA report (1.12.0)
 
-One Microsoft Sentinel workbook for the report you hand to a manager, an auditor or your client. Deploy it with **Deploy to Azure** on `Solution/Workbooks/azuredeploy.json` (one input: your workspace name) or `az deployment group create -g <rg> --template-file Solution/Workbooks/azuredeploy.json --parameters WorkspaceName=<workspace>`. It reads only your workspace and sends nothing. Pick a time range (30 days by default); **Export** or **Print** gives a PDF.
+One Microsoft Sentinel workbook for the report you hand to a manager, an auditor or your client. Deploy it with **Deploy to Azure** on `Solution/Workbooks/azuredeploy.json` (one input: your workspace name) or `az deployment group create -g <rg> --template-file Solution/Workbooks/azuredeploy.json --parameters WorkspaceName=<workspace>`. It reads only your workspace and sends nothing. **To open it:** Microsoft Sentinel (Defender portal or Azure portal) > pick your workspace > Threat management > **Workbooks** > **My workbooks** > **DUSA - DugganUSA report**. Pick a time range (30 days by default); **Export** or **Print** gives a PDF.
 
 - **What the feed delivered:** active indicators by type and confidence.
 - **The 30-day lookback, with an answer for each indicator.** Every active DugganUSA IP and domain is re-read against your logs, so an address listed this week is found in last month's logs, before anything could alert on it. Each one gets an outcome: **signed in** (act now), **reached you with no case** (review: nothing alerted), **case raised** (open or closed), or **blocked at your edge**. Each row also says what the indicator is in plain words and what to do. Surfaces read: Entra sign-ins, endpoints, email, DNS, firewalls, Microsoft 365, Azure activity, Azure Front Door, Application Gateway, App Service, IIS and DugganUSA Edge Shield.
@@ -245,6 +245,23 @@ One Microsoft Sentinel workbook for the report you hand to a manager, an auditor
 - **Your website edge:** what Edge Shield blocked, where it came from and what it was after (if you run Edge Shield).
 
 DugganUSA's own workspace, 30 days to 2026-12-07, at the default match floor of 80: 171 feed indicators reached us (of 335 addresses in our logs), 161 were stopped at the website edge, 10 became cases, none got past the edge; 14 cases (9 open, 5 closed: 4 benign, 1 false positive), median 0.8 hours to close.
+
+## Trying DUSA out, and removing it
+
+**Our templates never create, connect or delete a workspace.** They add named pieces to the workspace you choose, and that is all.
+
+**To remove DUSA, delete the pieces, never the workspace.** Everything we add is named `DUSA` or `dugganusa`:
+- Logic Apps `DUSA-Enrich-Incident`, `DUSA-Report-Feed-Hit`, `DUSA-First-Look`, and their API connections `azuresentinel-DUSA-*`
+- Automation rule **DUSA - enrich new incidents**; analytic rules starting **DUSA -**
+- Saved searches (Logs > Queries) starting **DUSA -**; workbook **DUSA - DugganUSA report**
+- The DugganUSA threat intelligence (TAXII) data connector, and the Key Vault secret `dugganusa-api-key` if you let a playbook write it
+Role assignments made for the playbooks stay behind as "Identity not found" entries under the resource group's (and Key Vault's) Access control (IAM) once the Logic Apps are gone: remove them there. Indicators already imported expire on their own valid-until dates.
+
+**If you made a workspace only to try DUSA**, remove it in this order, or the Defender portal keeps listing it for 14 days and pages such as Workbooks fail with "Fail to fetch permissions" (it happened to us on 2026-12-07):
+1. Defender portal > System > Settings > Microsoft Sentinel > Workspaces: **disconnect** the test workspace (check your real workspace is still primary).
+2. Remove Microsoft Sentinel from the test workspace.
+3. Delete the workspace with **permanent delete** (Azure portal: "Delete the workspace permanently"; CLI: `az monitor log-analytics workspace delete --force true`), then its resource group.
+If you already deleted it and see that error: switch the Sentinel workspace picker to your real workspace; to clear it for good, recover the workspace, then do steps 1 to 3.
 
 ## Reporting hits (liveness axis)
 

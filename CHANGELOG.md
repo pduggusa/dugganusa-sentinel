@@ -2,6 +2,12 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.12.2] - 2026-12-07
+
+### Added — no customer gets stuck
+- README **Trying DUSA out, and removing it**: our templates never create, connect or delete a workspace; how to remove every DUSA piece by name without touching the workspace; and the safe order for deleting a workspace made only to try DUSA (disconnect in the Defender portal, remove Sentinel, permanent delete). Skipping that order leaves the deleted workspace listed in the Defender portal for 14 days and Workbooks fails with "Fail to fetch permissions"; we did exactly that in our own tenant during the 1.12.1 test.
+- The report workbook's deployment output and the README now say where to open it (Sentinel > Workbooks > My workbooks > DUSA - DugganUSA report).
+
 ## [1.12.1] - 2026-12-07
 
 ### Fixed — first installs failed with the default settings
