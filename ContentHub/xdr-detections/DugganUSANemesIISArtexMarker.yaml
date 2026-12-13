@@ -1,0 +1,132 @@
+schemaVersion: 1.0.0
+version: 3.2.2
+kind: CustomDetection
+resourceType: Microsoft.Security/detectionRules
+apiVersion: 2026-06-01-preview
+requiredDataConnectors:
+- connectorId: MicrosoftThreatProtection
+  dataTypes:
+  - DeviceProcessEvents
+contentProvenance:
+  requiredWorkloads:
+  - workload: mde
+    dataTypes:
+    - DeviceProcessEvents
+  requiredDataConnectors:
+  - connectorId: MicrosoftThreatProtection
+    dataTypes:
+    - DeviceProcessEvents
+  dependencyReviewRequired: false
+  source:
+    platform: Microsoft Sentinel
+    kind: AnalyticsRule
+    id: 281f90e2-af75-4cf0-83a7-d442349620b4
+    path: Analytic Rules/DugganUSANemesIISArtexMarker.yaml
+    version: 1.0.0
+    querySha256: 010a9b427e31e1848460bfe5c1c92e50b1d02df79a58a6a2abbe23ed41044c3a
+    schedule:
+      queryFrequency: 1h
+      queryPeriod: 1h
+  conversion:
+    tool: sentinel-to-xdr-migration
+    version: 0.1.0
+    status: converted
+    reviewRequired: false
+    reviewReasons: []
+    requiredWorkloads:
+    - sentinel
+    warnings:
+    - 'Schedule assessment: source frequency=1h, lookback=1h; target frequency=PT1H, native lookback=14400s; effective event
+      windows source=3600s, target=3600s; event-time window constrained to original Sentinel lookback. The XDR service window
+      remains 14400s and is not identical to the Sentinel service window; late-ingestion risk remains and cadence/service-window
+      parity is not established. See https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules#lookback'
+    - Custom-detail values must remain within the documented combined 4 KB per-alert limit; runtime values are unverified
+      and the service drops all custom details if exceeded
+    informational:
+    - 'Schedule assessment: source frequency=1h, lookback=1h; target frequency=PT1H, native lookback=14400s; effective event
+      windows source=3600s, target=3600s; event-time window constrained to original Sentinel lookback. The XDR service window
+      remains 14400s and is not identical to the Sentinel service window; late-ingestion risk remains and cadence/service-window
+      parity is not established. See https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules#lookback'
+    - Process.CommandLine mismatch is informational because its original value is preserved as customDetails.ProcessCommandLine
+      from query column `ProcessCommandLine`; supplemental details do not restore entity identity, correlation, or alert parity
+    errors: []
+    originalTactics:
+    - Execution
+    - InitialAccess
+    originalTechniques:
+    - T1059
+    - T1190
+    reviewScope:
+      sourceDocumentSha256: cbab2b44b3401674a857073925ec20556fb8e1be5c473ab733367e0332750804
+      targetQuerySha256: 2b34b77976756ea100e75a950a4d35ac11fdc727ebddcc9800965abd3f10c16f
+    eventTimeWindow:
+      status: default-native-lookback
+      appliedDefault: hourly-1h-to-native-4h-lookback
+      queryFrequency: 1h
+      queryPeriod: 1h
+      targetFrequency: PT1H
+      effectiveLookback: PT4H
+      originalSentinelLookbackSeconds: 3600
+      effectiveEventWindowSeconds: 14400
+      xdrServiceWindowSeconds: 14400
+      filterInjected: false
+      parityClaimed: false
+      hasAggregation: false
+      aggregationWindowDifference: false
+      timingDifference: Four hours (PT4H / 14400s) is the native XDR ingestion-based lookback window for PT1H execution frequency,
+        not the execution frequency; original Sentinel queryPeriod was 1h (3600s).
+      aggregationDifference: No summarize/make-series aggregation detected in query; native 4-hour XDR lookback relies on
+        Defender XDR alert deduplication across hourly runs.
+      sourceDocumentSha256: cbab2b44b3401674a857073925ec20556fb8e1be5c473ab733367e0332750804
+      targetQuerySha256: 2b34b77976756ea100e75a950a4d35ac11fdc727ebddcc9800965abd3f10c16f
+    supplementalEntityDetails:
+    - entityType: Process
+      entityIndex: 3
+      identifier: CommandLine
+      sourceColumn: ProcessCommandLine
+      column: ProcessCommandLine
+      status: available
+      customDetailKey: ProcessCommandLine
+properties:
+  id: xdr-281f90e2-af75-4cf0-83a7-d442349620b4
+  displayName: DugganUSA - ARTEX or NemesIIS marker in a process command line
+  status: disabled
+  queryCondition:
+    queryText: |-
+      DeviceProcessEvents
+      | where Timestamp > ago(1h)
+      | where ProcessCommandLine matches regex @"(?i)\bartex-\d{2,6}\b"
+          or ProcessCommandLine has_any ("NEMESIIS-RCE", "NEMESIIS-END")
+      | extend Marker = case(ProcessCommandLine matches regex @"(?i)\bartex-\d{2,6}\b", extract(@"(?i)\b(artex-\d{2,6})\b", 1, ProcessCommandLine), "NEMESIIS")
+      | project Timestamp, DeviceId, DeviceName, AccountName, AccountDomain, FileName, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine, Marker, ReportId
+  schedule:
+    frequency: PT1H
+  detectionAction:
+    alertTemplate:
+      title: DugganUSA - ARTEX or NemesIIS marker in a process command line
+      description: 'Identifies process command lines carrying the markers that NemesIIS (CVE-2026-142748) exploitation and
+        the ARTEX agentic offensive framework write into the commands they run: "artex-" followed by an intent number (Microsoft
+        Threat Intelligence, December 11, 2026: ARTEX "frequently writes its framework name and an intent number into the
+        commands it runs"), and the NEMESIIS-RCE / NEMESIIS-END echo markers used by public exploit code to confirm execution
+        (Huntress, December 2026). A marker identifies the tool, not the operator: ARTEX code circulated publicly after October
+        8, 2026. Treat a hit on '
+      severity: high
+      entityMappings:
+        hosts:
+        - id: host1
+          nameColumn: DeviceName
+        accounts:
+        - id: account1
+          nameColumn: AccountName
+          ntDomainColumn: AccountDomain
+      tactics:
+      - tactic: Execution
+        techniques:
+        - technique: T1059
+      - tactic: InitialAccess
+        techniques:
+        - technique: T1190
+      customDetails:
+        Marker: Marker
+        ParentProcess: InitiatingProcessFileName
+        ProcessCommandLine: ProcessCommandLine

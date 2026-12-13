@@ -1,0 +1,65 @@
+id: 140a9431-76bd-4280-a642-bbe9ca63185e
+name: DugganUSA - IIS worker process runs discovery commands (NemesIIS)
+description: |
+  Identifies the IIS worker process (w3wp.exe) starting discovery tools directly, or through cmd.exe or PowerShell, the post-exploitation pattern Huntress and Microsoft report for NemesIIS (CVE-2026-142748) in December 2026: whoami.exe or HOSTNAME.EXE as a direct child of w3wp.exe, cmd /c commands redirected to C:\Windows\TEMP\o_<6 characters>.txt for a second request to read back, arithmetic canaries with set /a, and ipconfig, tasklist, netstat, net, route or systeminfo under the worker. A web application rarely needs these; review the application pool and recent web root changes. Requires Microsoft Defender for Endpoint process telemetry.
+severity: Medium
+status: Available
+requiredDataConnectors:
+- connectorId: MicrosoftThreatProtection
+  dataTypes:
+  - DeviceProcessEvents
+queryFrequency: 1h
+queryPeriod: 1h
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+- Discovery
+- Execution
+relevantTechniques:
+- T1033
+- T1082
+- T1059
+query: |
+  let recon = dynamic(["whoami.exe", "hostname.exe", "ipconfig.exe", "tasklist.exe", "netstat.exe", "net.exe", "net1.exe", "route.exe", "systeminfo.exe", "nltest.exe", "quser.exe"]);
+  DeviceProcessEvents
+  | where Timestamp > ago(1h)
+  | where InitiatingProcessFileName =~ "w3wp.exe"
+      or (InitiatingProcessParentFileName =~ "w3wp.exe" and InitiatingProcessFileName in~ ("cmd.exe", "powershell.exe", "pwsh.exe"))
+  | where FileName in~ (recon)
+      or (FileName in~ ("cmd.exe", "powershell.exe", "pwsh.exe") and (ProcessCommandLine matches regex @"(?i)\\windows\\temp\\o_[a-z0-9]{6}\.txt" or ProcessCommandLine matches regex @"(?i)set\s+/a\s+\d{6,}" or ProcessCommandLine has_any (recon)))
+  | summarize FirstSeen = min(Timestamp), LastSeen = max(Timestamp), Commands = make_set(ProcessCommandLine, 20), Tools = make_set(FileName, 20), Count = count()
+      by DeviceId, DeviceName, AccountName, AccountDomain
+  | extend timestamp = LastSeen, ProcessCommandLine = tostring(Commands[0]), ToolList = strcat_array(Tools, ", ")
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+alertDetailsOverride:
+  alertDisplayNameFormat: 'DugganUSA: IIS worker ran discovery commands on {{DeviceName}}'
+customDetails:
+  Tools: ToolList
+  Count: Count
+entityMappings:
+- entityType: Host
+  fieldMappings:
+  - identifier: HostName
+    columnName: DeviceName
+- entityType: Account
+  fieldMappings:
+  - identifier: Name
+    columnName: AccountName
+  - identifier: NTDomain
+    columnName: AccountDomain
+- entityType: Process
+  fieldMappings:
+  - identifier: CommandLine
+    columnName: ProcessCommandLine
+incidentConfiguration:
+  createIncident: true
+  groupingConfiguration:
+    enabled: true
+    reopenClosedIncident: false
+    lookbackDuration: PT5H
+    matchingMethod: AllEntities
+suppressionEnabled: false
+suppressionDuration: 1h
+version: 1.0.0
+kind: Scheduled

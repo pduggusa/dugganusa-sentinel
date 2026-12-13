@@ -47,9 +47,25 @@ These templates include Microsoft's partner usage attribution: it tells Microsof
 
 Microsoft's notice, as Microsoft words it: "When you deploy this template, Microsoft can identify the installation of DugganUSA LLC software with the deployed Azure resources. Microsoft can correlate these resources used to support the software. Microsoft collects this information to provide the best experiences with their products and to operate their business. The data is collected and governed by Microsoft's privacy policies, located at https://www.microsoft.com/trustcenter." ([Microsoft Learn: Azure customer usage attribution](https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-partner-customer-usage-attribution))
 
-## Microsoft Sentinel Content hub
+## Microsoft Sentinel Content hub solution: install it now (3.3.0)
 
-A Content hub solution, **DugganUSA Threat Intelligence** (community-supported), has been submitted to Microsoft as [Azure/Azure-Sentinel PR #15880](https://github.com/Azure/Azure-Sentinel/pull/15880) and is waiting for review. It adds a connector page that deploys this same template, 5 analytic rules, 8 hunting queries and a workbook. Until it is listed, use the Deploy to Azure button above.
+You do not have to wait for Microsoft's review. The **DugganUSA Threat Intelligence** Content hub solution is in review as [Azure/Azure-Sentinel PR #15880](https://github.com/Azure/Azure-Sentinel/pull/15880). Version 3.3.0 is built with Microsoft's own V3.1 packaging tool and passes its template checks (arm-ttk: 50 passed, 0 failed). It installs into your Sentinel workspace from here, today:
+
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FContentHub%2FmainTemplate.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FContentHub%2FcreateUiDefinition.json)
+
+**Free, no key needed for the NemesIIS rules.** The five NemesIIS and ARTEX rules read only your own logs (IIS logs and Defender for Endpoint telemetry). They do not use our feed and need no DugganUSA account: install the solution and enable them. If they help, the indicator rules and the feed are there when you want them ([free API key](https://analytics.dugganusa.com/stix/register)).
+
+What it installs:
+
+- **12 analytic rules**: IP and domain indicators in ASIM network sessions and DNS; working credentials and failed sign-ins from DugganUSA IP indicators (one rule per sign-in table, interactive and non-interactive); key-shaped secrets written to your logs; and **five NemesIIS (CVE-2026-142748) and ARTEX rules**: the exploit request shape in IIS logs (W3CIISLog), ARTEX and NemesIIS markers in command lines, the IIS worker process running discovery commands, the IIS worker process searching for ASP.NET machine keys or secrets, and follow-on persistence and ransomware-loader artifacts.
+- **11 Microsoft Defender XDR custom detections**, converted from those rules with Microsoft's Sentinel-to-XDR migration toolkit. They install only when you select **Custom detections** in Content selection, and they install disabled. The key-shaped secret rule stays Sentinel-only.
+- **8 hunting queries**, a workbook and the connector page.
+
+The NemesIIS and ARTEX rules are built from behaviors published by Microsoft Threat Intelligence, eSentire and Huntress in December 2026; credit for the findings is theirs. The four post-exploitation rules need Microsoft Defender for Endpoint process and file telemetry. The request-shape rule needs IIS logs collected by the Azure Monitor Agent.
+
+How we tested them: every rule ran in Advanced Hunting in our own Defender tenant. Each rule was then fed synthetic attack rows, where it fired, and look-alike harmless rows, where it stayed quiet. The IIS request-shape rule caught all 13 real NemesIIS exploit requests our edge blocked on December 10 to 12 (as received, decoded, and as IIS logs non-ASCII characters), and none of the legitimate cookieless-session URLs we gave it. Our tenant has no Defender for Endpoint device telemetry, so the process and file rules have not run against real endpoint activity yet.
+
+The rule and detection files are in [`ContentHub/analytic-rules`](ContentHub/analytic-rules) and [`ContentHub/xdr-detections`](ContentHub/xdr-detections) if you would rather copy one in by hand.
 
 ## What's New in 1.4.0 (2026-10-19): verified in a real Sentinel workspace
 

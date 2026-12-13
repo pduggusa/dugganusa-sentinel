@@ -1,0 +1,80 @@
+id: cc7c8e02-1fad-4e0c-88db-4ec3d6d91330
+name: DugganUSA - NemesIIS follow-on persistence and ransomware loader artifacts
+description: |
+  Identifies artifacts that researchers published for implants dropped after NemesIIS (CVE-2026-142748) exploitation in December 2026. From eSentire (December 10): the FleetAgent V8 remote-access tool saved as C:\ProgramData\winsvc.exe, side-loaded through a WINMM.dll in a Windows\Temp folder, and kept alive by a scheduled task named WinWatchdog. From Huntress (December 12): keyed web shells named _vti_<6 hex>.aspx in writable IIS folders (aspnet_client, system_web, Config, App_Start), and a one-shot scheduled task under \Microsoft\Windows\DeviceHealth\ that runs MSBuild.exe as SYSTEM on C:\ProgramData\DeviceHealth_<id>\project.xml to load a file-encrypting payload that renames files to .sorry. Requires Microsoft Defender for Endpoint process and file telemetry.
+severity: High
+status: Available
+requiredDataConnectors:
+- connectorId: MicrosoftThreatProtection
+  dataTypes:
+  - DeviceProcessEvents
+  - DeviceFileEvents
+queryFrequency: 1h
+queryPeriod: 1h
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+- Persistence
+- DefenseEvasion
+- Impact
+relevantTechniques:
+- T1053
+- T1505
+- T1574
+- T1127
+- T1486
+query: |
+  let procs =
+      DeviceProcessEvents
+      | where Timestamp > ago(1h)
+      | where (FileName =~ "schtasks.exe" and ProcessCommandLine has "WinWatchdog")
+          or (FileName =~ "msbuild.exe" and ProcessCommandLine has @"\ProgramData\DeviceHealth_")
+          or (FolderPath =~ @"C:\ProgramData\winsvc.exe")
+      | extend Artifact = case(ProcessCommandLine has "WinWatchdog", "WinWatchdog task", FileName =~ "msbuild.exe", "DeviceHealth MSBuild loader", "winsvc.exe in ProgramData"),
+               Path = FolderPath;
+  let files =
+      DeviceFileEvents
+      | where Timestamp > ago(1h)
+      | where ActionType in ("FileCreated", "FileRenamed", "FileModified")
+      | where FolderPath =~ @"C:\ProgramData\winsvc.exe"
+          or (FileName =~ "winmm.dll" and FolderPath has @"\Windows\Temp\")
+          or (FileName matches regex @"(?i)^_vti_[0-9a-f]{6}\.aspx$")
+          or FolderPath has @"\ProgramData\DeviceHealth_"
+      | extend Artifact = case(FileName =~ "winmm.dll", "WINMM.dll in Windows\\Temp", FileName startswith "_vti_", "_vti_ web shell", FolderPath has "DeviceHealth_", "DeviceHealth staging folder", "winsvc.exe in ProgramData"),
+               Path = FolderPath, ProcessCommandLine = InitiatingProcessCommandLine, AccountName = InitiatingProcessAccountName, AccountDomain = InitiatingProcessAccountDomain;
+  union procs, files
+  | summarize FirstSeen = min(Timestamp), LastSeen = max(Timestamp), Artifacts = make_set(Artifact, 10), Paths = make_set(Path, 20), ProcessCommandLine = take_any(ProcessCommandLine)
+      by DeviceId, DeviceName, AccountName, AccountDomain
+  | extend timestamp = LastSeen, ArtifactList = strcat_array(Artifacts, ", ")
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+alertDetailsOverride:
+  alertDisplayNameFormat: 'DugganUSA: NemesIIS follow-on artifacts on {{DeviceName}}'
+customDetails:
+  Artifacts: ArtifactList
+entityMappings:
+- entityType: Host
+  fieldMappings:
+  - identifier: HostName
+    columnName: DeviceName
+- entityType: Account
+  fieldMappings:
+  - identifier: Name
+    columnName: AccountName
+  - identifier: NTDomain
+    columnName: AccountDomain
+- entityType: Process
+  fieldMappings:
+  - identifier: CommandLine
+    columnName: ProcessCommandLine
+incidentConfiguration:
+  createIncident: true
+  groupingConfiguration:
+    enabled: true
+    reopenClosedIncident: false
+    lookbackDuration: PT5H
+    matchingMethod: AllEntities
+suppressionEnabled: false
+suppressionDuration: 1h
+version: 1.0.0
+kind: Scheduled

@@ -1,0 +1,122 @@
+schemaVersion: 1.0.0
+version: 3.3.0
+kind: CustomDetection
+resourceType: Microsoft.Security/detectionRules
+apiVersion: 2026-06-01-preview
+requiredDataConnectors:
+- connectorId: AzureMonitor(IIS)
+  dataTypes:
+  - W3CIISLog
+contentProvenance:
+  requiredWorkloads:
+  - workload: sentinel
+    dataTypes:
+    - W3CIISLog
+  requiredDataConnectors:
+  - connectorId: AzureMonitor(IIS)
+    dataTypes:
+    - W3CIISLog
+  dependencyReviewRequired: false
+  source:
+    platform: Microsoft Sentinel
+    kind: AnalyticsRule
+    id: 6707e8d6-b260-4436-882a-369c4a19d11a
+    path: Analytic Rules/DugganUSANemesIISRequestShape.yaml
+    version: 1.0.0
+    querySha256: 8fa351e3cf37c874ab5b73bc2d645ab48960be07decba2e8b1424faab31aa392
+    schedule:
+      queryFrequency: 1h
+      queryPeriod: 1h
+  conversion:
+    tool: sentinel-to-xdr-migration
+    version: 0.1.0
+    status: converted
+    reviewRequired: false
+    reviewReasons: []
+    requiredWorkloads:
+    - sentinel
+    warnings:
+    - 'Schedule assessment: source frequency=1h, lookback=1h; target frequency=PT1H, native lookback=unknown/unconfigured;
+      mixed, Sentinel-only, or unknown query surface; no custom lookback is configured in the payload. See https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules#lookback'
+    - customDetails 'Requests' column `Requests` requires runtime output-schema binding verification
+    - customDetails 'SampleUri' column `SampleUri` requires runtime output-schema binding verification
+    - Custom-detail values must remain within the documented combined 4 KB per-alert limit; runtime values are unverified
+      and the service drops all custom details if exceeded
+    informational: []
+    errors: []
+    originalTactics:
+    - InitialAccess
+    originalTechniques:
+    - T1190
+    reviewScope:
+      sourceDocumentSha256: 859eb5705fa57eef4822914967f8afa7a59d1932dd896a313129b945c88117e5
+      targetQuerySha256: f560e65b5029e4de7a84034f6837a600628bea3d78e80a4023c83b200f595e93
+    eventTimeWindow:
+      status: default-native-lookback
+      appliedDefault: hourly-1h-to-native-4h-lookback
+      queryFrequency: 1h
+      queryPeriod: 1h
+      targetFrequency: PT1H
+      effectiveLookback: PT4H
+      originalSentinelLookbackSeconds: 3600
+      effectiveEventWindowSeconds: 14400
+      xdrServiceWindowSeconds: 14400
+      filterInjected: false
+      parityClaimed: false
+      hasAggregation: true
+      aggregationWindowDifference: true
+      timingDifference: Four hours (PT4H / 14400s) is the native XDR ingestion-based lookback window for PT1H execution frequency,
+        not the execution frequency; original Sentinel queryPeriod was 1h (3600s).
+      aggregationDifference: Query contains summarize/make-series aggregation; evaluating over the native 4-hour XDR lookback
+        window without an injected 1h event-time filter may aggregate up to 4 hours of events per hourly run instead of 1
+        hour.
+      sourceDocumentSha256: 859eb5705fa57eef4822914967f8afa7a59d1932dd896a313129b945c88117e5
+      targetQuerySha256: f560e65b5029e4de7a84034f6837a600628bea3d78e80a4023c83b200f595e93
+properties:
+  id: xdr-6707e8d6-b260-4436-882a-369c4a19d11a
+  displayName: DugganUSA - NemesIIS exploit request shape in IIS logs
+  status: disabled
+  queryCondition:
+    queryText: |-
+      let lookback = 1h;
+      let lineSep = unicode_codepoints_to_string(dynamic([8232]));
+      let rightQuote = unicode_codepoints_to_string(dynamic([8221]));
+      W3CIISLog
+      | where TimeGenerated > ago(lookback)
+      | extend Uri = strcat(csUriStem, "?", csUriQuery)
+      // The ASP.NET cookieless-session token, (X(...)) or (S(...)), is legitimate on its own; the exploit adds the
+      // compiler breakout after it. Match the breakout in its encoded, decoded and IIS-logged (non-ASCII as "?") forms.
+      | where Uri matches regex @"\((X|S|A|F)\([^)]{0,64}\)\)"
+      | where Uri has_any ("%E2%80%A8", "%E2%80%9D", "%E2%80%9C", "End%20Sub", "End+Sub", "End Sub", "Sub%20New", "Sub New", "HttpContext", "WinSxS", "NEMESIIS")
+          or Uri has lineSep or Uri has rightQuote
+          or Uri matches regex @'[\x{201C}\x{201D}\x{FF02}?"],1\)'
+      | summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Requests = count(), Statuses = make_set(scStatus, 10),
+          SampleUri = take_any(substring(Uri, 0, 400)), Sites = make_set(sSiteName, 10)
+          by Computer, cIP
+      | extend timestamp = LastSeen
+  schedule:
+    frequency: PT1H
+  detectionAction:
+    alertTemplate:
+      title: DugganUSA - NemesIIS exploit request shape in IIS logs
+      description: 'Identifies requests in IIS web server logs that carry the NemesIIS (CVE-2026-142748) exploit shape: an
+        ASP.NET cookieless-session token such as (X(A)) or (S(...)) followed by the compiler breakout that public exploit
+        code and the December 2026 mass-exploitation wave use, namely a curly quote closing a string, ",1)", Unicode line
+        separators (U+2028) and Visual Basic keywords (End Sub, Sub New, HttpContext), or a WinSxS traversal to aspnet_webadmin
+        default.aspx. The cookieless token alone is legitimate and does not fire. Built from the request shapes published
+        by Huntress and Microsoft Threat In'
+      severity: medium
+      entityMappings:
+        hosts:
+        - id: host1
+          nameColumn: Computer
+        ips:
+        - id: ip1
+          addressColumn: cIP
+      tactics:
+      - tactic: InitialAccess
+        techniques:
+        - technique: T1190
+      customDetails:
+        Requests: Requests
+        SampleUri: SampleUri

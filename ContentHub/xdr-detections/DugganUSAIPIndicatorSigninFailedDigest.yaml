@@ -1,0 +1,131 @@
+schemaVersion: 1.0.0
+version: 3.2.3
+kind: CustomDetection
+resourceType: Microsoft.Security/detectionRules
+apiVersion: 2026-06-01-preview
+requiredDataConnectors:
+- connectorId: ThreatIntelligenceTaxii
+  dataTypes:
+  - ThreatIntelIndicators
+- connectorId: AzureActiveDirectory
+  dataTypes:
+  - SigninLogs
+contentProvenance:
+  requiredWorkloads:
+  - workload: sentinel
+    dataTypes:
+    - SigninLogs
+    - ThreatIntelIndicators
+  requiredDataConnectors:
+  - connectorId: ThreatIntelligenceTaxii
+    dataTypes:
+    - ThreatIntelIndicators
+  - connectorId: AzureActiveDirectory
+    dataTypes:
+    - SigninLogs
+  dependencyReviewRequired: false
+  source:
+    platform: Microsoft Sentinel
+    kind: AnalyticsRule
+    id: d48faa29-0c46-498d-a4d8-0270ae1af1c3
+    path: Analytic Rules/DugganUSAIPIndicatorSigninFailedDigest.yaml
+    version: 1.2.0
+    querySha256: 45800cdb44871b679d29c06779de3aeedd7f708b795e561693f001cdc1975280
+    schedule:
+      queryFrequency: 1d
+      queryPeriod: 14d
+  conversion:
+    tool: sentinel-to-xdr-migration
+    version: 0.1.0
+    status: converted
+    reviewRequired: false
+    reviewReasons: []
+    requiredWorkloads:
+    - sentinel
+    warnings:
+    - 'Schedule assessment: source frequency=1d, lookback=14d; target frequency=P1D, native lookback=unknown/unconfigured;
+      mixed, Sentinel-only, or unknown query surface; no custom lookback is configured in the payload. See https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules#lookback'
+    - customDetails 'Attempts' column `Attempts` requires runtime output-schema binding verification
+    - customDetails 'AccountCount' column `AccountCount` requires runtime output-schema binding verification
+    - customDetails 'Confidence' column `Confidence` requires runtime output-schema binding verification
+    - Custom-detail values must remain within the documented combined 4 KB per-alert limit; runtime values are unverified
+      and the service drops all custom details if exceeded
+    informational: []
+    errors: []
+    originalTactics:
+    - CredentialAccess
+    originalTechniques:
+    - T1110
+    reviewScope:
+      sourceDocumentSha256: 3fe3b7f6992aa50b3c71d7657f7785206305be9f2fc6260581afe7408039583f
+      targetQuerySha256: 78519324c0bf6da7ad02b98aa53208173981866601c251a44bb06881d21e88f9
+properties:
+  id: xdr-d48faa29-0c46-498d-a4d8-0270ae1af1c3
+  displayName: DugganUSA - daily digest of failed sign-ins from DugganUSA IP indicators (interactive)
+  status: disabled
+  queryCondition:
+    queryText: |-
+      let dugganusa_identity = "identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d";
+      let ioc_lookback = 14d;
+      let signin_lookback = 1d;
+      let confidence_floor = 80;
+      // IPv6 has many spellings (2001:db8::1 = 2001:0db8:0:0:0:0:0:1): join on parse_ipv6, which gives one canonical form.
+      let ipkey = (ip:string) { iff(ip has ":", tostring(parse_ipv6(ip)), tolower(ip)) };
+      let DugganUSA_IPs =
+          ThreatIntelIndicators
+          | where TimeGenerated >= ago(ioc_lookback)
+          | where SourceSystem has "DugganUSA" or tostring(Data.created_by_ref) == dugganusa_identity
+          | where ObservableKey in ("ipv4-addr:value", "ipv6-addr:value")
+          | where isnotempty(ObservableValue)
+          | summarize arg_max(TimeGenerated, *) by Id
+          | where IsActive == true and IsDeleted == false
+          | where isempty(ValidUntil) or ValidUntil > now()
+          | where Confidence >= confidence_floor
+          | extend IpKey = ipkey(tostring(ObservableValue))
+          | summarize Confidence = max(Confidence), ValidUntil = max(ValidUntil), IndicatorIp = take_any(tostring(ObservableValue)) by IpKey;
+      let Failures =
+          SigninLogs
+          | where TimeGenerated >= ago(signin_lookback)
+          // Only result codes known to mean the credential was REJECTED (bad password, locked out, no such user,
+          // no password, disabled, validation failed, no such tenant). Every other code, known or not, alerts at High
+          // in the companion rule, so nothing from a listed address is dropped by either rule (fail closed).
+          | where tostring(ResultType) in ("50126", "50053", "50034", "50056", "50057", "50064", "50128", "50059")
+          | extend IpKey = ipkey(IPAddress)
+          | project SigninTime = TimeGenerated, IpKey, UserPrincipalName, ResultType;
+      DugganUSA_IPs
+      | join kind=inner Failures on IpKey
+      | where isempty(ValidUntil) or SigninTime < ValidUntil
+      | summarize
+          FirstAttempt = min(SigninTime),
+          LastAttempt  = max(SigninTime),
+          Attempts     = count(),
+          AccountCount = dcount(UserPrincipalName),
+          Accounts     = make_set(UserPrincipalName, 20),
+          ResultTypes  = make_set(tostring(ResultType), 10)
+          by IndicatorIp, Confidence
+      | order by AccountCount desc, Attempts desc
+      | extend timestamp = LastAttempt
+  schedule:
+    frequency: P1D
+  detectionAction:
+    alertTemplate:
+      title: DugganUSA - daily digest of failed sign-ins from DugganUSA IP indicators (interactive)
+      description: 'Identifies every DugganUSA IPv4 and IPv6 indicator that failed to sign in to Microsoft Entra ID (interactive
+        sign-ins, SigninLogs) in the last 24 hours, and lists them once a day in one Informational alert with attempt counts
+        and the accounts targeted. It exists so failed attempts from listed addresses are recorded without paging anyone:
+        only result codes known to mean the credential was rejected are counted here (bad password, locked out, unknown or
+        disabled user, unknown tenant). Every other outcome, including a success, a password accepted and then stopped by
+        MFA or Conditional Access, and '
+      severity: informational
+      entityMappings:
+        ips:
+        - id: ip1
+          addressColumn: IndicatorIp
+      tactics:
+      - tactic: CredentialAccess
+        techniques:
+        - technique: T1110
+      customDetails:
+        Attempts: Attempts
+        AccountCount: AccountCount
+        Confidence: Confidence

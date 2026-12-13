@@ -1,0 +1,169 @@
+schemaVersion: 1.0.0
+version: 3.2.2
+kind: CustomDetection
+resourceType: Microsoft.Security/detectionRules
+apiVersion: 2026-06-01-preview
+requiredDataConnectors:
+- connectorId: ThreatIntelligenceTaxii
+  dataTypes:
+  - ThreatIntelIndicators
+- connectorId: AzureActiveDirectory
+  dataTypes:
+  - AADNonInteractiveUserSignInLogs
+contentProvenance:
+  requiredWorkloads:
+  - workload: sentinel
+    dataTypes:
+    - AADNonInteractiveUserSignInLogs
+    - ThreatIntelIndicators
+  requiredDataConnectors:
+  - connectorId: ThreatIntelligenceTaxii
+    dataTypes:
+    - ThreatIntelIndicators
+  - connectorId: AzureActiveDirectory
+    dataTypes:
+    - AADNonInteractiveUserSignInLogs
+  dependencyReviewRequired: false
+  source:
+    platform: Microsoft Sentinel
+    kind: AnalyticsRule
+    id: 404333e3-8229-4897-b954-3f59adab56f8
+    path: Analytic Rules/DugganUSAIPIndicatorSigninNonInteractive.yaml
+    version: 1.0.0
+    querySha256: d42b1a035433ca4c8035732a0061b48a3926a7c28a86861f4eda468f97665ea5
+    schedule:
+      queryFrequency: 1h
+      queryPeriod: 14d
+  conversion:
+    tool: sentinel-to-xdr-migration
+    version: 0.1.0
+    status: converted
+    reviewRequired: false
+    reviewReasons: []
+    requiredWorkloads:
+    - sentinel
+    warnings:
+    - 'Schedule assessment: source frequency=1h, lookback=14d; target frequency=PT1H, native lookback=unknown/unconfigured;
+      mixed, Sentinel-only, or unknown query surface; no custom lookback is configured in the payload. See https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules#lookback'
+    - Account mapping was repaired from projected column `UserPrincipalName`
+    - customDetails 'IndicatorStixId' column `IndicatorStixId` requires runtime output-schema binding verification
+    - customDetails 'Successes' column `Successes` requires runtime output-schema binding verification
+    - customDetails 'MfaStops' column `MfaStops` requires runtime output-schema binding verification
+    - customDetails 'Unrecognized' column `Unrecognized` requires runtime output-schema binding verification
+    - customDetails 'Confidence' column `Confidence` requires runtime output-schema binding verification
+    - customDetails 'Attempts' column `Attempts` requires runtime output-schema binding verification
+    - Account.FullName value is retained as customDetails.AccountFullName from query column `Account`, but its target output
+      binding requires runtime-schema verification; custom details do not restore entity identity or correlation
+    - Supplemental customDetails.AccountFullName column `Account` requires runtime output-schema binding verification
+    - Custom-detail values must remain within the documented combined 4 KB per-alert limit; runtime values are unverified
+      and the service drops all custom details if exceeded
+    informational: []
+    errors: []
+    originalTactics:
+    - InitialAccess
+    - CredentialAccess
+    originalTechniques:
+    - T1078
+    - T1110
+    reviewScope:
+      sourceDocumentSha256: 56da6801f398ff933ee116b89aaccd4ef6d55d28ccd7ea467fed6bf7bc7216e4
+      targetQuerySha256: 97b37291149a05254c366101d776c34af089e95d40c4a5f481585f4a45b09ee8
+    supplementalEntityDetails:
+    - entityType: Account
+      entityIndex: 2
+      identifier: FullName
+      sourceColumn: Account
+      column: Account
+      status: runtime-binding-pending
+      customDetailKey: AccountFullName
+properties:
+  id: xdr-404333e3-8229-4897-b954-3f59adab56f8
+  displayName: DugganUSA - working credential used from a DugganUSA IP indicator (non-interactive)
+  status: disabled
+  queryCondition:
+    queryText: |-
+      let dugganusa_identity = "identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d";
+      let ioc_lookback = 14d;
+      let signin_lookback = 1h;
+      let confidence_floor = 80;
+      // IPv6 has many spellings (2001:db8::1 = 2001:0db8:0:0:0:0:0:1): join on parse_ipv6, which gives one canonical form.
+      let ipkey = (ip:string) { iff(ip has ":", tostring(parse_ipv6(ip)), tolower(ip)) };
+      let DugganUSA_IPs =
+          ThreatIntelIndicators
+          | where TimeGenerated >= ago(ioc_lookback)
+          | where SourceSystem has "DugganUSA" or tostring(Data.created_by_ref) == dugganusa_identity
+          | where ObservableKey in ("ipv4-addr:value", "ipv6-addr:value")
+          | where isnotempty(ObservableValue)
+          | summarize arg_max(TimeGenerated, *) by Id
+          | where IsActive == true and IsDeleted == false
+          | where isempty(ValidUntil) or ValidUntil > now()
+          | where Confidence >= confidence_floor
+          | extend IndicatorIp = tostring(ObservableValue), IpKey = ipkey(tostring(ObservableValue))
+          | project IndicatorIp, IpKey, Confidence, IndicatorName = tostring(Data.name), IndicatorStixId = tostring(Data.id), ValidUntil;
+      let Signins =
+          AADNonInteractiveUserSignInLogs
+          | where TimeGenerated >= ago(signin_lookback)
+          | extend SigninKind = "non-interactive"
+          | extend IpKey = ipkey(IPAddress)
+          // Fail closed: everything except result codes known to mean the credential was REJECTED alerts here.
+          // 50126 bad username or password, 50053 locked out, 50034 no such user, 50056 no password, 50057 disabled,
+          // 50064 credential validation failed, 50128/50059 no such tenant. These go to the daily digest.
+          | where tostring(ResultType) !in ("50126", "50053", "50034", "50056", "50057", "50064", "50128", "50059")
+          | extend Outcome = case(
+              tostring(ResultType) == "0", "signed in",
+              tostring(ResultType) in ("50074", "50076", "50079", "50072", "50158", "50140", "50125", "50097", "50129", "50055", "53003", "53000", "53001", "53002", "50199"),
+                "password accepted, stopped by MFA, policy or an interruption",
+              "unrecognized result code: review")
+          | project SigninTime = TimeGenerated, IpKey, UserPrincipalName, AppDisplayName, ResultType, Outcome, SigninKind;
+      DugganUSA_IPs
+      | join kind=inner Signins on IpKey
+      | where isempty(ValidUntil) or SigninTime < ValidUntil
+      | summarize
+          FirstAttempt = min(SigninTime),
+          LastAttempt  = max(SigninTime),
+          Attempts     = count(),
+          Successes    = countif(Outcome == "signed in"),
+          MfaStops     = countif(Outcome startswith "password accepted"),
+          Unrecognized = countif(Outcome startswith "unrecognized"),
+          ResultTypes  = make_set(tostring(ResultType), 10),
+          Accounts     = make_set(UserPrincipalName, 50),
+          Apps         = make_set(AppDisplayName, 20),
+          Kinds        = make_set(SigninKind, 2)
+          by IndicatorIp, Confidence, IndicatorName, IndicatorStixId
+      | extend Account = tostring(Accounts[0])
+      | extend timestamp = LastAttempt
+      | order by Successes desc, MfaStops desc, Unrecognized desc
+  schedule:
+    frequency: PT1H
+  detectionAction:
+    alertTemplate:
+      title: DugganUSA - working credential used from a DugganUSA IP indicator (non-interactive)
+      description: 'Identifies Microsoft Entra ID sign-ins (non-interactive sign-ins, AADNonInteractiveUserSignInLogs) from
+        active DugganUSA IPv4 and IPv6 indicators where the credential was not rejected: someone used a working credential
+        for your tenant from an address in the DugganUSA feed. Alerts on every outcome except the result codes known to mean
+        the credential was rejected (bad password, locked out, unknown or disabled user, unknown tenant): a success, a password
+        accepted and then stopped by MFA, Conditional Access or an interruption, and any result code it does not recognize
+        (fail closed). Rejected crede'
+      severity: high
+      entityMappings:
+        ips:
+        - id: ip1
+          addressColumn: IndicatorIp
+        accounts:
+        - id: account1
+          upnColumn: UserPrincipalName
+      tactics:
+      - tactic: InitialAccess
+        techniques:
+        - technique: T1078
+      - tactic: CredentialAccess
+        techniques:
+        - technique: T1110
+      customDetails:
+        IndicatorStixId: IndicatorStixId
+        Successes: Successes
+        MfaStops: MfaStops
+        Unrecognized: Unrecognized
+        Confidence: Confidence
+        Attempts: Attempts
+        AccountFullName: Account

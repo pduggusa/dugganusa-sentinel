@@ -1,0 +1,62 @@
+id: 14b23d9f-1b3a-4123-87eb-28c178b7dd75
+name: DugganUSA - IIS worker process searches for ASP.NET machine keys or secrets (NemesIIS)
+description: |
+  Identifies commands started from the IIS worker process (w3wp.exe), directly or through cmd.exe or PowerShell, that search for or decrypt ASP.NET machine keys and other secrets. After NemesIIS (CVE-2026-142748) exploitation, Microsoft Threat Intelligence observed ARTEX agents searching configuration for machineKey (December 11, 2026), and Huntress reported findstr sweeps of the web root for connectionString, AWS keys, machineKey, EncryptionKey and DecryptionKey, plus reg.exe queries of AutoGenKeyV4, appcmd list config /section:system.web/machineKey and aspnet_regiis -pd. A stolen machine key survives patching: if this fires, rotate the machine keys and every secret the application could read. Requires Microsoft Defender for Endpoint process telemetry.
+severity: High
+status: Available
+requiredDataConnectors:
+- connectorId: MicrosoftThreatProtection
+  dataTypes:
+  - DeviceProcessEvents
+queryFrequency: 1h
+queryPeriod: 1h
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+- CredentialAccess
+- Persistence
+relevantTechniques:
+- T1552
+- T1505
+query: |
+  DeviceProcessEvents
+  | where Timestamp > ago(1h)
+  | where InitiatingProcessFileName =~ "w3wp.exe"
+      or InitiatingProcessParentFileName =~ "w3wp.exe"
+  | where ProcessCommandLine has_any ("machineKey", "validationKey", "decryptionKey", "AutoGenKey", "AWS_SECRET_ACCESS_KEY", "AWS_ACCESS_KEY_ID", "DATABASE_URL")
+      or (ProcessCommandLine has "findstr" and ProcessCommandLine has_any ("connectionString", "EncryptionKey", "password"))
+      or (FileName =~ "aspnet_regiis.exe" and ProcessCommandLine has_any ("-pd", "-pdf"))
+  | project Timestamp, DeviceId, DeviceName, AccountName, AccountDomain, FileName, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessParentFileName, ReportId
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+alertDetailsOverride:
+  alertDisplayNameFormat: 'DugganUSA: IIS worker searched for machine keys or secrets on {{DeviceName}}'
+customDetails:
+  Tool: FileName
+  ParentProcess: InitiatingProcessFileName
+entityMappings:
+- entityType: Host
+  fieldMappings:
+  - identifier: HostName
+    columnName: DeviceName
+- entityType: Account
+  fieldMappings:
+  - identifier: Name
+    columnName: AccountName
+  - identifier: NTDomain
+    columnName: AccountDomain
+- entityType: Process
+  fieldMappings:
+  - identifier: CommandLine
+    columnName: ProcessCommandLine
+incidentConfiguration:
+  createIncident: true
+  groupingConfiguration:
+    enabled: true
+    reopenClosedIncident: false
+    lookbackDuration: PT5H
+    matchingMethod: AllEntities
+suppressionEnabled: false
+suppressionDuration: 1h
+version: 1.0.0
+kind: Scheduled

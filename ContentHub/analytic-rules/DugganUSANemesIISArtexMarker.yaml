@@ -1,0 +1,60 @@
+id: 281f90e2-af75-4cf0-83a7-d442349620b4
+name: DugganUSA - ARTEX or NemesIIS marker in a process command line
+description: |
+  Identifies process command lines carrying the markers that NemesIIS (CVE-2026-142748) exploitation and the ARTEX agentic offensive framework write into the commands they run: "artex-" followed by an intent number (Microsoft Threat Intelligence, December 11, 2026: ARTEX "frequently writes its framework name and an intent number into the commands it runs"), and the NEMESIIS-RCE / NEMESIIS-END echo markers used by public exploit code to confirm execution (Huntress, December 2026). A marker identifies the tool, not the operator: ARTEX code circulated publicly after October 8, 2026. Treat a hit on an IIS server as evidence of exploitation: patch (December 8 .NET Framework update and December 10 out-of-band Windows update), reboot, rotate the ASP.NET machine keys and run a compromise assessment. Requires Microsoft Defender for Endpoint process telemetry.
+severity: High
+status: Available
+requiredDataConnectors:
+- connectorId: MicrosoftThreatProtection
+  dataTypes:
+  - DeviceProcessEvents
+queryFrequency: 1h
+queryPeriod: 1h
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+- Execution
+- InitialAccess
+relevantTechniques:
+- T1059
+- T1190
+query: |
+  DeviceProcessEvents
+  | where Timestamp > ago(1h)
+  | where ProcessCommandLine matches regex @"(?i)\bartex-\d{2,6}\b"
+      or ProcessCommandLine has_any ("NEMESIIS-RCE", "NEMESIIS-END")
+  | extend Marker = case(ProcessCommandLine matches regex @"(?i)\bartex-\d{2,6}\b", extract(@"(?i)\b(artex-\d{2,6})\b", 1, ProcessCommandLine), "NEMESIIS")
+  | project Timestamp, DeviceId, DeviceName, AccountName, AccountDomain, FileName, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine, Marker, ReportId
+eventGroupingSettings:
+  aggregationKind: AlertPerResult
+alertDetailsOverride:
+  alertDisplayNameFormat: 'DugganUSA: {{Marker}} marker on {{DeviceName}}'
+customDetails:
+  Marker: Marker
+  ParentProcess: InitiatingProcessFileName
+entityMappings:
+- entityType: Host
+  fieldMappings:
+  - identifier: HostName
+    columnName: DeviceName
+- entityType: Account
+  fieldMappings:
+  - identifier: Name
+    columnName: AccountName
+  - identifier: NTDomain
+    columnName: AccountDomain
+- entityType: Process
+  fieldMappings:
+  - identifier: CommandLine
+    columnName: ProcessCommandLine
+incidentConfiguration:
+  createIncident: true
+  groupingConfiguration:
+    enabled: true
+    reopenClosedIncident: false
+    lookbackDuration: PT5H
+    matchingMethod: AllEntities
+suppressionEnabled: false
+suppressionDuration: 1h
+version: 1.0.0
+kind: Scheduled

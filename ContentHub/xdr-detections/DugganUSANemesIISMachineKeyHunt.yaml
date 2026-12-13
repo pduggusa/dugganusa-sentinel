@@ -1,0 +1,134 @@
+schemaVersion: 1.0.0
+version: 3.2.2
+kind: CustomDetection
+resourceType: Microsoft.Security/detectionRules
+apiVersion: 2026-06-01-preview
+requiredDataConnectors:
+- connectorId: MicrosoftThreatProtection
+  dataTypes:
+  - DeviceProcessEvents
+contentProvenance:
+  requiredWorkloads:
+  - workload: mde
+    dataTypes:
+    - DeviceProcessEvents
+  requiredDataConnectors:
+  - connectorId: MicrosoftThreatProtection
+    dataTypes:
+    - DeviceProcessEvents
+  dependencyReviewRequired: false
+  source:
+    platform: Microsoft Sentinel
+    kind: AnalyticsRule
+    id: 14b23d9f-1b3a-4123-87eb-28c178b7dd75
+    path: Analytic Rules/DugganUSANemesIISMachineKeyHunt.yaml
+    version: 1.0.0
+    querySha256: 9103cb09f62880294611af0b848d4992811468c1a2da863b3f84312d90932f74
+    schedule:
+      queryFrequency: 1h
+      queryPeriod: 1h
+  conversion:
+    tool: sentinel-to-xdr-migration
+    version: 0.1.0
+    status: converted
+    reviewRequired: false
+    reviewReasons: []
+    requiredWorkloads:
+    - sentinel
+    warnings:
+    - 'Schedule assessment: source frequency=1h, lookback=1h; target frequency=PT1H, native lookback=14400s; effective event
+      windows source=3600s, target=3600s; event-time window constrained to original Sentinel lookback. The XDR service window
+      remains 14400s and is not identical to the Sentinel service window; late-ingestion risk remains and cadence/service-window
+      parity is not established. See https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules#lookback'
+    - Custom-detail values must remain within the documented combined 4 KB per-alert limit; runtime values are unverified
+      and the service drops all custom details if exceeded
+    informational:
+    - 'Schedule assessment: source frequency=1h, lookback=1h; target frequency=PT1H, native lookback=14400s; effective event
+      windows source=3600s, target=3600s; event-time window constrained to original Sentinel lookback. The XDR service window
+      remains 14400s and is not identical to the Sentinel service window; late-ingestion risk remains and cadence/service-window
+      parity is not established. See https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules#lookback'
+    - Process.CommandLine mismatch is informational because its original value is preserved as customDetails.ProcessCommandLine
+      from query column `ProcessCommandLine`; supplemental details do not restore entity identity, correlation, or alert parity
+    errors: []
+    originalTactics:
+    - CredentialAccess
+    - Persistence
+    originalTechniques:
+    - T1552
+    - T1505
+    reviewScope:
+      sourceDocumentSha256: 5133950c940976416b7eea9a2f78c14c5814c00f43a0d2bf7176b5d401b59ca2
+      targetQuerySha256: 42bdeb40b8eace07985118f92c45ef190c778ad8fa7c9c119b89dba82dbb65a3
+    eventTimeWindow:
+      status: default-native-lookback
+      appliedDefault: hourly-1h-to-native-4h-lookback
+      queryFrequency: 1h
+      queryPeriod: 1h
+      targetFrequency: PT1H
+      effectiveLookback: PT4H
+      originalSentinelLookbackSeconds: 3600
+      effectiveEventWindowSeconds: 14400
+      xdrServiceWindowSeconds: 14400
+      filterInjected: false
+      parityClaimed: false
+      hasAggregation: false
+      aggregationWindowDifference: false
+      timingDifference: Four hours (PT4H / 14400s) is the native XDR ingestion-based lookback window for PT1H execution frequency,
+        not the execution frequency; original Sentinel queryPeriod was 1h (3600s).
+      aggregationDifference: No summarize/make-series aggregation detected in query; native 4-hour XDR lookback relies on
+        Defender XDR alert deduplication across hourly runs.
+      sourceDocumentSha256: 5133950c940976416b7eea9a2f78c14c5814c00f43a0d2bf7176b5d401b59ca2
+      targetQuerySha256: 42bdeb40b8eace07985118f92c45ef190c778ad8fa7c9c119b89dba82dbb65a3
+    supplementalEntityDetails:
+    - entityType: Process
+      entityIndex: 3
+      identifier: CommandLine
+      sourceColumn: ProcessCommandLine
+      column: ProcessCommandLine
+      status: available
+      customDetailKey: ProcessCommandLine
+properties:
+  id: xdr-14b23d9f-1b3a-4123-87eb-28c178b7dd75
+  displayName: DugganUSA - IIS worker process searches for ASP.NET machine keys or secrets (NemesIIS)
+  status: disabled
+  queryCondition:
+    queryText: |-
+      DeviceProcessEvents
+      | where Timestamp > ago(1h)
+      | where InitiatingProcessFileName =~ "w3wp.exe"
+          or InitiatingProcessParentFileName =~ "w3wp.exe"
+      | where ProcessCommandLine has_any ("machineKey", "validationKey", "decryptionKey", "AutoGenKey", "AWS_SECRET_ACCESS_KEY", "AWS_ACCESS_KEY_ID", "DATABASE_URL")
+          or (ProcessCommandLine has "findstr" and ProcessCommandLine has_any ("connectionString", "EncryptionKey", "password"))
+          or (FileName =~ "aspnet_regiis.exe" and ProcessCommandLine has_any ("-pd", "-pdf"))
+      | project Timestamp, DeviceId, DeviceName, AccountName, AccountDomain, FileName, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessParentFileName, ReportId
+  schedule:
+    frequency: PT1H
+  detectionAction:
+    alertTemplate:
+      title: DugganUSA - IIS worker process searches for ASP.NET machine keys or secrets (NemesIIS)
+      description: Identifies commands started from the IIS worker process (w3wp.exe), directly or through cmd.exe or PowerShell,
+        that search for or decrypt ASP.NET machine keys and other secrets. After NemesIIS (CVE-2026-142748) exploitation,
+        Microsoft Threat Intelligence observed ARTEX agents searching configuration for machineKey (December 11, 2026), and
+        Huntress reported findstr sweeps of the web root for connectionString, AWS keys, machineKey, EncryptionKey and DecryptionKey,
+        plus reg.exe queries of AutoGenKeyV4, appcmd list config /section:system.web/machineKey and aspnet_regiis -pd. A stolen
+        machine key s
+      severity: high
+      entityMappings:
+        hosts:
+        - id: host1
+          nameColumn: DeviceName
+        accounts:
+        - id: account1
+          nameColumn: AccountName
+          ntDomainColumn: AccountDomain
+      tactics:
+      - tactic: CredentialAccess
+        techniques:
+        - technique: T1552
+      - tactic: Persistence
+        techniques:
+        - technique: T1505
+      customDetails:
+        Tool: FileName
+        ParentProcess: InitiatingProcessFileName
+        ProcessCommandLine: ProcessCommandLine

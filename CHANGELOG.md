@@ -2,6 +2,16 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.14.0] - 2026-12-13
+
+### Added — the Content hub solution, installable now
+- `ContentHub/` holds the **DugganUSA Threat Intelligence 3.3.0** Content hub package (mainTemplate.json and createUiDefinition.json, built with Microsoft's V3.1 tool), with a Deploy to Azure button in the README, so nobody has to wait for Microsoft's review of Azure/Azure-Sentinel PR #15880.
+- Five NemesIIS (CVE-2026-142748) and ARTEX analytic rules, from behaviors published by Microsoft Threat Intelligence, eSentire and Huntress: the exploit request shape in IIS logs, ARTEX and NemesIIS command-line markers, the IIS worker process running discovery commands, the IIS worker process searching for ASP.NET machine keys or secrets, and follow-on persistence and ransomware-loader artifacts.
+- 11 Microsoft Defender XDR custom detections converted from the analytic rules (installed only when selected, disabled by default).
+
+### Changed
+- The working-credential and failed-sign-in digest rules are split into one rule per sign-in table (interactive and non-interactive), so a workspace without one table still runs the other.
+
 ## [1.13.0] - 2026-12-08
 
 ### Added — email when a case is worth a look
