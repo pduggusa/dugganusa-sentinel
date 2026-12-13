@@ -2,6 +2,10 @@
 // Run once after connecting the DugganUSA feed, then monthly. Matches every active DugganUSA IP and domain indicator against the last 30 days of the logs this workspace already holds: Entra ID sign-ins, Defender for Endpoint network events, Defender for Office email URLs and clicks, Windows DNS events, CEF/Syslog firewalls (CommonSecurityLog), Microsoft 365 activity and Azure activity. One row per indicator and table, with first and last seen and a count. Tables the workspace does not have are skipped. The confidence floor (default 80) is your dial. A row is a match against your own logs, not proof of compromise: read the table and direction before acting.
 let dugganusa_identity = "identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d";
 let confidence_floor = 80;      // your dial
+// DugganUSA Indicator Labels (docs.dugganusa.com/reference/indicator-labels): every indicator says where it came from.
+// Drop lanes you do not want. 'unlabelled' = imported before labels shipped (2026-12): unknown, never clean.
+let lanes = dynamic(["observed", "curated", "feed", "reference-only", "unknown", "unlabelled"]);
+let skip_shared_egress = false;   // true: ignore addresses many people share (VPN exits, carrier NAT, Tor)
 let lookback = 30d;             // limited by your workspace retention
 let Indicators =
     ThreatIntelIndicators
@@ -11,6 +15,11 @@ let Indicators =
     | where IsActive == true and IsDeleted == false
     | where isempty(ValidUntil) or ValidUntil > now()
     | where Confidence >= confidence_floor
+    | extend DusaLabels = Data.extensions["extension-definition--fcd19ca0-463f-48cd-850e-446e7431aa23"]
+    | extend Provenance = coalesce(tostring(DusaLabels.provenance), extract(@"dusa-provenance:([a-z-]+)", 1, tostring(Tags)), "unlabelled"),
+        Origin = tostring(DusaLabels.origin)
+    | where Provenance in (lanes)
+    | where not(skip_shared_egress and Origin == "shared-egress")
     | where ObservableKey in ("ipv4-addr:value", "ipv6-addr:value", "domain-name:value")
     | extend Indicator = tolower(tostring(ObservableValue)), Kind = tostring(split(ObservableKey, ":")[0])
     | where isnotempty(Indicator)

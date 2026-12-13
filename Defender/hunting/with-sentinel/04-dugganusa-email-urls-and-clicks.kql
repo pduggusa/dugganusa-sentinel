@@ -6,6 +6,10 @@
 // One row per message and recipient, with the click outcome (if any) folded in.
 let dugganusa_identity = "identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d";
 let confidence_floor = 80;
+// DugganUSA Indicator Labels (docs.dugganusa.com/reference/indicator-labels): every indicator says where it came from.
+// Drop lanes you do not want. 'unlabelled' = imported before labels shipped (2026-12): unknown, never clean.
+let lanes = dynamic(["observed", "curated", "feed", "reference-only", "unknown", "unlabelled"]);
+let skip_shared_egress = false;   // true: ignore addresses many people share (VPN exits, carrier NAT, Tor)
 let lookback = 1d;
 let DugganUSA =
     ThreatIntelIndicators
@@ -15,6 +19,11 @@ let DugganUSA =
     | where IsActive == true and IsDeleted == false
     | where isempty(ValidUntil) or ValidUntil > now()
     | where Confidence >= confidence_floor
+    | extend DusaLabels = Data.extensions["extension-definition--fcd19ca0-463f-48cd-850e-446e7431aa23"]
+    | extend Provenance = coalesce(tostring(DusaLabels.provenance), extract(@"dusa-provenance:([a-z-]+)", 1, tostring(Tags)), "unlabelled"),
+        Origin = tostring(DusaLabels.origin)
+    | where Provenance in (lanes)
+    | where not(skip_shared_egress and Origin == "shared-egress")
     | where ObservableKey in ("domain-name:value", "url:value", "ipv4-addr:value")
     | extend Key = case(
         ObservableKey == "url:value", strcat("url|", trim_end(@"/", tolower(tostring(ObservableValue)))),

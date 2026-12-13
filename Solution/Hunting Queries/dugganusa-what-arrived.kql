@@ -1,10 +1,14 @@
 // DugganUSA: what arrived. Run this after connecting to see the feed is live in your workspace.
 // Counts DugganUSA indicators by type, with their newest arrival and highest confidence (never above 95).
+// Split by provenance lane (DugganUSA Indicator Labels, docs.dugganusa.com/reference/indicator-labels): observed = our sensors,
+// curated = our research, feed = a public list we redistribute and name, reference-only = cited in public PoC code.
+// 'unlabelled' = arrived before labels shipped (2026-12): unknown, never clean.
 // Counts every DugganUSA indicator, revoked ones too: a revoked indicator stays in the table with IsActive false. Hunts keep IsActive == true.
 ThreatIntelIndicators
 | where TimeGenerated > ago(30d)
 | where tostring(Data.created_by_ref) == "identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d" or SourceSystem has "DugganUSA"
 | summarize arg_max(TimeGenerated, *) by Id
+| extend Provenance = coalesce(tostring(Data.extensions["extension-definition--fcd19ca0-463f-48cd-850e-446e7431aa23"].provenance), extract(@"dusa-provenance:([a-z-]+)", 1, tostring(Tags)), "unlabelled")
 | summarize Indicators = count(), NewestArrival = max(TimeGenerated), MaxConfidence = max(Confidence)
-    by IndicatorType = tostring(split(ObservableKey, ":")[0])
+    by IndicatorType = tostring(split(ObservableKey, ":")[0]), Provenance
 | order by Indicators desc

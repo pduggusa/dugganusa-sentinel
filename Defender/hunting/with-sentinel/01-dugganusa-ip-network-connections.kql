@@ -7,6 +7,10 @@
 // Output keeps Timestamp, DeviceId and ReportId per event, so it can be saved as a custom detection rule as is.
 let dugganusa_identity = "identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d";
 let confidence_floor = 80;      // your dial: raise it for fewer, surer matches
+// DugganUSA Indicator Labels (docs.dugganusa.com/reference/indicator-labels): every indicator says where it came from.
+// Drop lanes you do not want. 'unlabelled' = imported before labels shipped (2026-12): unknown, never clean.
+let lanes = dynamic(["observed", "curated", "feed", "reference-only", "unknown", "unlabelled"]);
+let skip_shared_egress = false;   // true: ignore addresses many people share (VPN exits, carrier NAT, Tor)
 let lookback = 1d;
 let DugganUSA_IPs =
     ThreatIntelIndicators
@@ -16,10 +20,15 @@ let DugganUSA_IPs =
     | where IsActive == true and IsDeleted == false
     | where isempty(ValidUntil) or ValidUntil > now()
     | where Confidence >= confidence_floor
+    | extend DusaLabels = Data.extensions["extension-definition--fcd19ca0-463f-48cd-850e-446e7431aa23"]
+    | extend Provenance = coalesce(tostring(DusaLabels.provenance), extract(@"dusa-provenance:([a-z-]+)", 1, tostring(Tags)), "unlabelled"),
+        Origin = tostring(DusaLabels.origin)
+    | where Provenance in (lanes)
+    | where not(skip_shared_egress and Origin == "shared-egress")
     | where ObservableKey in ("ipv4-addr:value", "ipv6-addr:value")
     | project RemoteIP = tostring(ObservableValue), Confidence,
         IndicatorName = tostring(Data.name), IndicatorDescription = tostring(Data.description),
-        IndicatorStixId = tostring(Data.id), IndicatorTags = Tags, IndicatorValidUntil = ValidUntil
+        IndicatorStixId = tostring(Data.id), IndicatorTags = Tags, Provenance, Origin, IndicatorValidUntil = ValidUntil
     | summarize arg_max(Confidence, *) by RemoteIP;
 DugganUSA_IPs
 | join kind=inner (
@@ -32,5 +41,5 @@ DugganUSA_IPs
   ) on RemoteIP
 | project Timestamp, DeviceId, DeviceName, ReportId, ActionType, RemoteIP, RemotePort, RemoteUrl, LocalIP, Protocol,
     InitiatingProcessFileName, InitiatingProcessCommandLine, InitiatingProcessAccountUpn, InitiatingProcessSHA1,
-    Confidence, IndicatorName, IndicatorDescription, IndicatorStixId, IndicatorTags, IndicatorValidUntil
+    Confidence, IndicatorName, IndicatorDescription, IndicatorStixId, IndicatorTags, Provenance, Origin, IndicatorValidUntil
 | order by Confidence desc, Timestamp desc

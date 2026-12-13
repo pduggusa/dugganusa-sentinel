@@ -2,6 +2,15 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.16.0] - 2026-12-13
+
+### Added: indicator labels in every hunt
+- Every DugganUSA indicator now says how we know it ([indicator labels 1.1](https://docs.dugganusa.com/reference/indicator-labels/), CC BY 4.0). It arrives as a STIX 2.1 property extension (`extension-definition--fcd19ca0-463f-48cd-850e-446e7431aa23`) plus a `dusa-provenance:<lane>` tag.
+- The Defender hunting queries (01 to 05), the Solution hunting queries (IOC match, retro hunt, new C2) and the two Defender XDR custom detections return `Provenance` and `Origin` columns. Each has two settings at the top: `lanes`, the lanes to keep (observed, curated, feed, reference-only, unknown, unlabelled), and `skip_shared_egress`, which ignores addresses many people share. **Nothing is filtered by default**, so results are unchanged until you choose.
+- "What arrived" splits your DugganUSA indicators by provenance lane.
+- Indicators imported before the labels read `unlabelled`, which means unknown, never clean. Unchanged indicators are not re-sent (no ingestion burst), so the labelled share grows as indicators update.
+- The Content hub package (`ContentHub/`, 3.3.1) picks this up in its next build.
+
 ## [1.15.0] - 2026-12-13
 
 ### Changed

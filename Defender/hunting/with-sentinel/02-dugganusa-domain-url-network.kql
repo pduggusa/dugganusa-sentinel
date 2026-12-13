@@ -5,6 +5,10 @@
 // Microsoft Edge, RemoteUrl usually holds only the host, so URL indicators match mostly on HTTP.
 let dugganusa_identity = "identity--f4a8c3d2-1b9e-4f7a-8c2d-9e3f5b6a7c8d";
 let confidence_floor = 80;
+// DugganUSA Indicator Labels (docs.dugganusa.com/reference/indicator-labels): every indicator says where it came from.
+// Drop lanes you do not want. 'unlabelled' = imported before labels shipped (2026-12): unknown, never clean.
+let lanes = dynamic(["observed", "curated", "feed", "reference-only", "unknown", "unlabelled"]);
+let skip_shared_egress = false;   // true: ignore addresses many people share (VPN exits, carrier NAT, Tor)
 let lookback = 1d;
 let DugganUSA =
     ThreatIntelIndicators
@@ -14,6 +18,11 @@ let DugganUSA =
     | where IsActive == true and IsDeleted == false
     | where isempty(ValidUntil) or ValidUntil > now()
     | where Confidence >= confidence_floor
+    | extend DusaLabels = Data.extensions["extension-definition--fcd19ca0-463f-48cd-850e-446e7431aa23"]
+    | extend Provenance = coalesce(tostring(DusaLabels.provenance), extract(@"dusa-provenance:([a-z-]+)", 1, tostring(Tags)), "unlabelled"),
+        Origin = tostring(DusaLabels.origin)
+    | where Provenance in (lanes)
+    | where not(skip_shared_egress and Origin == "shared-egress")
     | where ObservableKey in ("domain-name:value", "url:value")
     | extend Key = iff(ObservableKey == "url:value",
         strcat("url|", trim_end(@"/", tolower(tostring(ObservableValue)))),
@@ -23,7 +32,7 @@ let DugganUSA =
     | where not(Key matches regex @"^dom\|\d{1,3}(\.\d{1,3}){3}$")
     | project Key, Confidence, IndicatorType = ObservableKey,
         IndicatorName = tostring(Data.name), IndicatorDescription = tostring(Data.description),
-        IndicatorStixId = tostring(Data.id), IndicatorTags = Tags
+        IndicatorStixId = tostring(Data.id), IndicatorTags = Tags, Provenance, Origin
     | summarize arg_max(Confidence, *) by Key;
 let Traffic =
     DeviceNetworkEvents
@@ -48,5 +57,5 @@ DugganUSA
 | summarize arg_max(Confidence, *) by ReportId, DeviceId
 | project Timestamp, DeviceId, DeviceName, ReportId, ActionType, RemoteUrl, RemoteIP, RemotePort, MatchType,
     MatchedIndicator = substring(Key, 4), IndicatorType, Confidence, IndicatorName, IndicatorDescription,
-    IndicatorStixId, IndicatorTags, InitiatingProcessFileName, InitiatingProcessCommandLine, InitiatingProcessAccountUpn
+    IndicatorStixId, IndicatorTags, Provenance, Origin, InitiatingProcessFileName, InitiatingProcessCommandLine, InitiatingProcessAccountUpn
 | order by Confidence desc, Timestamp desc

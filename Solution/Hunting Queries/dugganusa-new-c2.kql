@@ -10,9 +10,11 @@ let NewC2 =
     | where Types has_any ("botnet_cc", "c2", "command-and-control") or Labels has_any ("botnet_cc", "c2", "command-and-control")
     | summarize arg_max(TimeGenerated, *) by Id
     | where IsActive == true and IsDeleted == false
-    | project C2 = tostring(ObservableValue), Confidence, IndicatorName = tostring(Data.name), IndicatorStixId = tostring(Data.id);
+    | extend Provenance = coalesce(tostring(Data.extensions["extension-definition--fcd19ca0-463f-48cd-850e-446e7431aa23"].provenance), extract(@"dusa-provenance:([a-z-]+)", 1, tostring(Tags)), "unlabelled"),
+        Origin = tostring(Data.extensions["extension-definition--fcd19ca0-463f-48cd-850e-446e7431aa23"].origin)
+    | project C2 = tostring(ObservableValue), Confidence, Provenance, Origin, IndicatorName = tostring(Data.name), IndicatorStixId = tostring(Data.id);
 CommonSecurityLog
 | where TimeGenerated > ago(24h)
 | join kind=inner NewC2 on $left.DestinationIP == $right.C2
-| project TimeGenerated, SourceIP, DestinationIP, DestinationPort, DeviceAction, Confidence, IndicatorName, IndicatorStixId
+| project TimeGenerated, SourceIP, DestinationIP, DestinationPort, DeviceAction, Confidence, Provenance, Origin, IndicatorName, IndicatorStixId
 | order by TimeGenerated desc
