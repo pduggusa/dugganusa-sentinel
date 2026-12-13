@@ -1,5 +1,5 @@
 schemaVersion: 1.0.0
-version: 3.2.2
+version: 3.2.3
 kind: CustomDetection
 resourceType: Microsoft.Security/detectionRules
 apiVersion: 2026-06-01-preview
@@ -22,8 +22,8 @@ contentProvenance:
     kind: AnalyticsRule
     id: 281f90e2-af75-4cf0-83a7-d442349620b4
     path: Analytic Rules/DugganUSANemesIISArtexMarker.yaml
-    version: 1.0.0
-    querySha256: 010a9b427e31e1848460bfe5c1c92e50b1d02df79a58a6a2abbe23ed41044c3a
+    version: 1.1.0
+    querySha256: c911dbedc35572f2f605f45f01cd55cadb15a1f28ca53d39e4c0f73cf065cc8d
     schedule:
       queryFrequency: 1h
       queryPeriod: 1h
@@ -36,19 +36,16 @@ contentProvenance:
     requiredWorkloads:
     - sentinel
     warnings:
-    - 'Schedule assessment: source frequency=1h, lookback=1h; target frequency=PT1H, native lookback=14400s; effective event
-      windows source=3600s, target=3600s; event-time window constrained to original Sentinel lookback. The XDR service window
-      remains 14400s and is not identical to the Sentinel service window; late-ingestion risk remains and cadence/service-window
-      parity is not established. See https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules#lookback'
+    - 'Schedule assessment: source frequency=1h, lookback=1h; target frequency=PT1H, native lookback=unknown/unconfigured;
+      mixed, Sentinel-only, or unknown query surface; no custom lookback is configured in the payload. See https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules#lookback'
+    - customDetails 'Marker' column `Marker` requires runtime output-schema binding verification
+    - customDetails 'ParentProcess' column `InitiatingProcessFileName` requires runtime output-schema binding verification
+    - Process.CommandLine value is retained as customDetails.ProcessCommandLine from query column `ProcessCommandLine`, but
+      its target output binding requires runtime-schema verification; custom details do not restore entity identity or correlation
+    - Supplemental customDetails.ProcessCommandLine column `ProcessCommandLine` requires runtime output-schema binding verification
     - Custom-detail values must remain within the documented combined 4 KB per-alert limit; runtime values are unverified
       and the service drops all custom details if exceeded
-    informational:
-    - 'Schedule assessment: source frequency=1h, lookback=1h; target frequency=PT1H, native lookback=14400s; effective event
-      windows source=3600s, target=3600s; event-time window constrained to original Sentinel lookback. The XDR service window
-      remains 14400s and is not identical to the Sentinel service window; late-ingestion risk remains and cadence/service-window
-      parity is not established. See https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules#lookback'
-    - Process.CommandLine mismatch is informational because its original value is preserved as customDetails.ProcessCommandLine
-      from query column `ProcessCommandLine`; supplemental details do not restore entity identity, correlation, or alert parity
+    informational: []
     errors: []
     originalTactics:
     - Execution
@@ -57,8 +54,8 @@ contentProvenance:
     - T1059
     - T1190
     reviewScope:
-      sourceDocumentSha256: cbab2b44b3401674a857073925ec20556fb8e1be5c473ab733367e0332750804
-      targetQuerySha256: 2b34b77976756ea100e75a950a4d35ac11fdc727ebddcc9800965abd3f10c16f
+      sourceDocumentSha256: f41e21ace2c0d3ab2d89f7fe6499278d5cf5c6b7770977d742691eb59df7968d
+      targetQuerySha256: e55f29ee98f798eacf80d4f8cc73e99eb4e281cc8f7bd9cb6eba0b70b77cb8d9
     eventTimeWindow:
       status: default-native-lookback
       appliedDefault: hourly-1h-to-native-4h-lookback
@@ -77,15 +74,15 @@ contentProvenance:
         not the execution frequency; original Sentinel queryPeriod was 1h (3600s).
       aggregationDifference: No summarize/make-series aggregation detected in query; native 4-hour XDR lookback relies on
         Defender XDR alert deduplication across hourly runs.
-      sourceDocumentSha256: cbab2b44b3401674a857073925ec20556fb8e1be5c473ab733367e0332750804
-      targetQuerySha256: 2b34b77976756ea100e75a950a4d35ac11fdc727ebddcc9800965abd3f10c16f
+      sourceDocumentSha256: f41e21ace2c0d3ab2d89f7fe6499278d5cf5c6b7770977d742691eb59df7968d
+      targetQuerySha256: e55f29ee98f798eacf80d4f8cc73e99eb4e281cc8f7bd9cb6eba0b70b77cb8d9
     supplementalEntityDetails:
     - entityType: Process
       entityIndex: 3
       identifier: CommandLine
       sourceColumn: ProcessCommandLine
       column: ProcessCommandLine
-      status: available
+      status: runtime-binding-pending
       customDetailKey: ProcessCommandLine
 properties:
   id: xdr-281f90e2-af75-4cf0-83a7-d442349620b4
@@ -93,12 +90,20 @@ properties:
   status: disabled
   queryCondition:
     queryText: |-
+      // Markers, each held to the position it appears in, so product names and ordinary words do not fire:
+      // artex-<intent number> (Microsoft), art18- comment prefix, C:\ProgramData\artx5v\, artx or artex as a parameter value (CrowdStrike).
+      let markerRx = @"(?i)(\bartex-\d{2,6}\b|\bart18-|\\programdata\\artx5v\\|(\s--?[a-z][\w-]{0,30}[ =:]|\s/[a-z][\w-]{0,30}:)\s*['""]?arte?x\b)";
       DeviceProcessEvents
       | where Timestamp > ago(1h)
-      | where ProcessCommandLine matches regex @"(?i)\bartex-\d{2,6}\b"
+      | where ProcessCommandLine matches regex markerRx or FolderPath matches regex markerRx
           or ProcessCommandLine has_any ("NEMESIIS-RCE", "NEMESIIS-END")
-      | extend Marker = case(ProcessCommandLine matches regex @"(?i)\bartex-\d{2,6}\b", extract(@"(?i)\b(artex-\d{2,6})\b", 1, ProcessCommandLine), "NEMESIIS")
-      | project Timestamp, DeviceId, DeviceName, AccountName, AccountDomain, FileName, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine, Marker, ReportId
+      | extend Marker = case(
+          ProcessCommandLine has_any ("NEMESIIS-RCE", "NEMESIIS-END"), "NEMESIIS",
+          ProcessCommandLine matches regex @"(?i)\bartex-\d{2,6}\b", extract(@"(?i)\b(artex-\d{2,6})\b", 1, ProcessCommandLine),
+          ProcessCommandLine matches regex @"(?i)\bart18-", "art18-",
+          FolderPath matches regex @"(?i)\\programdata\\artx5v\\" or ProcessCommandLine matches regex @"(?i)\\programdata\\artx5v\\", "artx5v",
+          "ARTEX parameter")
+      | project Timestamp, DeviceId, DeviceName, AccountName, AccountDomain, FileName, FolderPath, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine, Marker, ReportId
   schedule:
     frequency: PT1H
   detectionAction:
@@ -107,9 +112,9 @@ properties:
       description: 'Identifies process command lines carrying the markers that NemesIIS (CVE-2026-142748) exploitation and
         the ARTEX agentic offensive framework write into the commands they run: "artex-" followed by an intent number (Microsoft
         Threat Intelligence, December 11, 2026: ARTEX "frequently writes its framework name and an intent number into the
-        commands it runs"), and the NEMESIIS-RCE / NEMESIIS-END echo markers used by public exploit code to confirm execution
-        (Huntress, December 2026). A marker identifies the tool, not the operator: ARTEX code circulated publicly after October
-        8, 2026. Treat a hit on '
+        commands it runs"), the four signs CrowdStrike published for ARTEX (VAPOR PANDA reporting: artx or artex as a command-line
+        parameter, "art18-" comments in administration commands, and the C:\ProgramData\artx5v\ directory; artx-prefixed cloud
+        roles are out of sco'
       severity: high
       entityMappings:
         hosts:

@@ -47,7 +47,7 @@ These templates include Microsoft's partner usage attribution: it tells Microsof
 
 Microsoft's notice, as Microsoft words it: "When you deploy this template, Microsoft can identify the installation of DugganUSA LLC software with the deployed Azure resources. Microsoft can correlate these resources used to support the software. Microsoft collects this information to provide the best experiences with their products and to operate their business. The data is collected and governed by Microsoft's privacy policies, located at https://www.microsoft.com/trustcenter." ([Microsoft Learn: Azure customer usage attribution](https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-partner-customer-usage-attribution))
 
-## Microsoft Sentinel Content hub solution: install it now (3.3.0)
+## Microsoft Sentinel Content hub solution: install it now (3.3.1)
 
 You do not have to wait for Microsoft's review. The **DugganUSA Threat Intelligence** Content hub solution is in review as [Azure/Azure-Sentinel PR #15880](https://github.com/Azure/Azure-Sentinel/pull/15880). Version 3.3.0 is built with Microsoft's own V3.1 packaging tool and passes its template checks (arm-ttk: 50 passed, 0 failed). It installs into your Sentinel workspace from here, today:
 

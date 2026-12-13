@@ -1,5 +1,5 @@
 schemaVersion: 1.0.0
-version: 3.3.0
+version: 3.3.1
 kind: CustomDetection
 resourceType: Microsoft.Security/detectionRules
 apiVersion: 2026-06-01-preview
@@ -22,8 +22,8 @@ contentProvenance:
     kind: AnalyticsRule
     id: 6707e8d6-b260-4436-882a-369c4a19d11a
     path: Analytic Rules/DugganUSANemesIISRequestShape.yaml
-    version: 1.0.0
-    querySha256: 8fa351e3cf37c874ab5b73bc2d645ab48960be07decba2e8b1424faab31aa392
+    version: 1.1.0
+    querySha256: bafa1e25d9cacc335085949435a5dc143789d5249e0863871b3912c5828f975e
     schedule:
       queryFrequency: 1h
       queryPeriod: 1h
@@ -49,8 +49,8 @@ contentProvenance:
     originalTechniques:
     - T1190
     reviewScope:
-      sourceDocumentSha256: 859eb5705fa57eef4822914967f8afa7a59d1932dd896a313129b945c88117e5
-      targetQuerySha256: f560e65b5029e4de7a84034f6837a600628bea3d78e80a4023c83b200f595e93
+      sourceDocumentSha256: 4a82b6d9c8f55033f41590fdb85fd0795284845f24d225f5c77da201c0ed7eec
+      targetQuerySha256: 0b4ac846a783085337d29dffab95a51ae79998b564512ab06b85db00e7db2671
     eventTimeWindow:
       status: default-native-lookback
       appliedDefault: hourly-1h-to-native-4h-lookback
@@ -70,8 +70,8 @@ contentProvenance:
       aggregationDifference: Query contains summarize/make-series aggregation; evaluating over the native 4-hour XDR lookback
         window without an injected 1h event-time filter may aggregate up to 4 hours of events per hourly run instead of 1
         hour.
-      sourceDocumentSha256: 859eb5705fa57eef4822914967f8afa7a59d1932dd896a313129b945c88117e5
-      targetQuerySha256: f560e65b5029e4de7a84034f6837a600628bea3d78e80a4023c83b200f595e93
+      sourceDocumentSha256: 4a82b6d9c8f55033f41590fdb85fd0795284845f24d225f5c77da201c0ed7eec
+      targetQuerySha256: 0b4ac846a783085337d29dffab95a51ae79998b564512ab06b85db00e7db2671
 properties:
   id: xdr-6707e8d6-b260-4436-882a-369c4a19d11a
   displayName: DugganUSA - NemesIIS exploit request shape in IIS logs
@@ -81,14 +81,20 @@ properties:
       let lookback = 1h;
       let lineSep = unicode_codepoints_to_string(dynamic([8232]));
       let rightQuote = unicode_codepoints_to_string(dynamic([8221]));
+      let leftQuote = unicode_codepoints_to_string(dynamic([8220]));
+      let fwQuote = unicode_codepoints_to_string(dynamic([65282]));
+      let paraSep = unicode_codepoints_to_string(dynamic([8233]));
+      let nel = unicode_codepoints_to_string(dynamic([133]));
       W3CIISLog
       | where TimeGenerated > ago(lookback)
       | extend Uri = strcat(csUriStem, "?", csUriQuery)
       // The ASP.NET cookieless-session token, (X(...)) or (S(...)), is legitimate on its own; the exploit adds the
       // compiler breakout after it. Match the breakout in its encoded, decoded and IIS-logged (non-ASCII as "?") forms.
       | where Uri matches regex @"\((X|S|A|F)\([^)]{0,64}\)\)"
-      | where Uri has_any ("%E2%80%A8", "%E2%80%9D", "%E2%80%9C", "End%20Sub", "End+Sub", "End Sub", "Sub%20New", "Sub New", "HttpContext", "WinSxS", "NEMESIIS")
-          or Uri has lineSep or Uri has rightQuote
+      // Encoded quotes and VB line terminators: UTF-8 percent forms and %u forms (curly and full-width quotes, U+2028, U+2029, NEL, CR, LF).
+      | where Uri matches regex @"(?i)%(E2%80%A[89]|C2%85|E2%80%9[CD]|EF%BC%82|0A|0D)|%u(2028|2029|0085|201C|201D|FF02)"
+          or Uri has_any ("End%20Sub", "End+Sub", "End Sub", "Sub%20New", "Sub+New", "Sub New", "HttpContext", "WinSxS", "NEMESIIS")
+          or Uri has lineSep or Uri has paraSep or Uri has nel or Uri has rightQuote or Uri has leftQuote or Uri has fwQuote
           or Uri matches regex @'[\x{201C}\x{201D}\x{FF02}?"],1\)'
       | summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Requests = count(), Statuses = make_set(scStatus, 10),
           SampleUri = take_any(substring(Uri, 0, 400)), Sites = make_set(sSiteName, 10)
@@ -102,9 +108,9 @@ properties:
       description: 'Identifies requests in IIS web server logs that carry the NemesIIS (CVE-2026-142748) exploit shape: an
         ASP.NET cookieless-session token such as (X(A)) or (S(...)) followed by the compiler breakout that public exploit
         code and the December 2026 mass-exploitation wave use, namely a curly quote closing a string, ",1)", Unicode line
-        separators (U+2028) and Visual Basic keywords (End Sub, Sub New, HttpContext), or a WinSxS traversal to aspnet_webadmin
-        default.aspx. The cookieless token alone is legitimate and does not fire. Built from the request shapes published
-        by Huntress and Microsoft Threat In'
+        terminators (U+2028, U+2029, NEL, CR, LF, as raw characters, UTF-8 percent forms or %u forms), full-width quotes,
+        and Visual Basic keywords (End Sub, Sub New, HttpContext), or a WinSxS traversal to aspnet_webadmin default.aspx.
+        The cookieless token alone is legitimate '
       severity: medium
       entityMappings:
         hosts:

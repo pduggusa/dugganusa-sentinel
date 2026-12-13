@@ -1,7 +1,7 @@
 id: 6707e8d6-b260-4436-882a-369c4a19d11a
 name: DugganUSA - NemesIIS exploit request shape in IIS logs
 description: |
-  Identifies requests in IIS web server logs that carry the NemesIIS (CVE-2026-142748) exploit shape: an ASP.NET cookieless-session token such as (X(A)) or (S(...)) followed by the compiler breakout that public exploit code and the December 2026 mass-exploitation wave use, namely a curly quote closing a string, ",1)", Unicode line separators (U+2028) and Visual Basic keywords (End Sub, Sub New, HttpContext), or a WinSxS traversal to aspnet_webadmin default.aspx. The cookieless token alone is legitimate and does not fire. Built from the request shapes published by Huntress and Microsoft Threat Intelligence and checked against 13 NemesIIS exploit requests the DugganUSA edge blocked on December 10 to 12, 2026. A hit means an exploit attempt reached the server, not that it succeeded: Huntress warns that status codes do not prove success. On a hit, confirm the server has the December 8 .NET Framework update and the December 10 out-of-band Windows update and was rebooted, then hunt the host with the DugganUSA NemesIIS process rules. Requires IIS logs in the workspace (W3CIISLog, collected by the Azure Monitor Agent).
+  Identifies requests in IIS web server logs that carry the NemesIIS (CVE-2026-142748) exploit shape: an ASP.NET cookieless-session token such as (X(A)) or (S(...)) followed by the compiler breakout that public exploit code and the December 2026 mass-exploitation wave use, namely a curly quote closing a string, ",1)", Unicode line terminators (U+2028, U+2029, NEL, CR, LF, as raw characters, UTF-8 percent forms or %u forms), full-width quotes, and Visual Basic keywords (End Sub, Sub New, HttpContext), or a WinSxS traversal to aspnet_webadmin default.aspx. The cookieless token alone is legitimate and does not fire. Built from the request shapes published by Huntress and Microsoft Threat Intelligence and checked against 13 NemesIIS exploit requests the DugganUSA edge blocked on December 10 to 12, 2026. A hit means an exploit attempt reached the server, not that it succeeded: Huntress warns that status codes do not prove success. On a hit, confirm the server has the December 8 .NET Framework update and the December 10 out-of-band Windows update and was rebooted, then hunt the host with the DugganUSA NemesIIS process rules. Requires IIS logs in the workspace (W3CIISLog, collected by the Azure Monitor Agent).
 severity: Medium
 status: Available
 requiredDataConnectors:
@@ -20,14 +20,20 @@ query: |
   let lookback = 1h;
   let lineSep = unicode_codepoints_to_string(dynamic([8232]));
   let rightQuote = unicode_codepoints_to_string(dynamic([8221]));
+  let leftQuote = unicode_codepoints_to_string(dynamic([8220]));
+  let fwQuote = unicode_codepoints_to_string(dynamic([65282]));
+  let paraSep = unicode_codepoints_to_string(dynamic([8233]));
+  let nel = unicode_codepoints_to_string(dynamic([133]));
   W3CIISLog
   | where TimeGenerated > ago(lookback)
   | extend Uri = strcat(csUriStem, "?", csUriQuery)
   // The ASP.NET cookieless-session token, (X(...)) or (S(...)), is legitimate on its own; the exploit adds the
   // compiler breakout after it. Match the breakout in its encoded, decoded and IIS-logged (non-ASCII as "?") forms.
   | where Uri matches regex @"\((X|S|A|F)\([^)]{0,64}\)\)"
-  | where Uri has_any ("%E2%80%A8", "%E2%80%9D", "%E2%80%9C", "End%20Sub", "End+Sub", "End Sub", "Sub%20New", "Sub New", "HttpContext", "WinSxS", "NEMESIIS")
-      or Uri has lineSep or Uri has rightQuote
+  // Encoded quotes and VB line terminators: UTF-8 percent forms and %u forms (curly and full-width quotes, U+2028, U+2029, NEL, CR, LF).
+  | where Uri matches regex @"(?i)%(E2%80%A[89]|C2%85|E2%80%9[CD]|EF%BC%82|0A|0D)|%u(2028|2029|0085|201C|201D|FF02)"
+      or Uri has_any ("End%20Sub", "End+Sub", "End Sub", "Sub%20New", "Sub+New", "Sub New", "HttpContext", "WinSxS", "NEMESIIS")
+      or Uri has lineSep or Uri has paraSep or Uri has nel or Uri has rightQuote or Uri has leftQuote or Uri has fwQuote
       or Uri matches regex @'[\x{201C}\x{201D}\x{FF02}?"],1\)'
   | summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Requests = count(), Statuses = make_set(scStatus, 10),
       SampleUri = take_any(substring(Uri, 0, 400)), Sites = make_set(sSiteName, 10)
@@ -58,5 +64,5 @@ incidentConfiguration:
     matchingMethod: AllEntities
 suppressionEnabled: false
 suppressionDuration: 1h
-version: 1.0.0
+version: 1.1.0
 kind: Scheduled

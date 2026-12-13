@@ -2,6 +2,13 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.15.0] - 2026-12-13
+
+### Changed
+- Content hub solution 3.3.1. The NemesIIS request-shape rule now also matches the quote and line-terminator encodings Elastic's rule covers (U+2029, NEL, CR, LF, full-width quotes, %u forms). Tested: all 13 real exploit requests from our edge, 4 of 4 new encoding variants (the 3.3.0 rule caught none of them), 0 of 7 cookieless-session look-alikes.
+- The ARTEX marker rule adds the signs CrowdStrike published: artx or artex as a command-line parameter, art18- comments, and the C:\ProgramData\artx5v\ directory. Each is limited to the position it appears in, so product names and words like "art" do not fire (6 of 6 synthetic hits, 0 of 5 look-alikes). Our own tenant has no Defender for Endpoint devices, so there is no false-positive count from real process data yet.
+- The two matching Defender XDR custom detections were regenerated with the Sentinel-to-XDR migration toolkit (11 of 11 valid).
+
 ## [1.14.0] - 2026-12-13
 
 ### Added — the Content hub solution, installable now
