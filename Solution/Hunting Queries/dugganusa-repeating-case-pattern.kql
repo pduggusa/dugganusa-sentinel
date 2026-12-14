@@ -15,7 +15,7 @@ let two_part = dynamic(["co.uk","org.uk","ac.uk","gov.uk","me.uk","net.uk","com.
 let resolvers = dynamic(["1.1.1.1","1.0.0.1","8.8.8.8","8.8.4.4","9.9.9.9","149.112.112.112","208.67.222.222","208.67.220.220"]);
 let resolver_nets = dynamic(["1.1.1.0/24","1.0.0.0/24","8.8.8.0/24","8.8.4.0/24","9.9.9.0/24","149.112.112.0/24","208.67.222.0/24","208.67.220.0/24"]);
 // Labels that name a behavior, not a family or actor. Grouping on these would tie unrelated cases together.
-let generic = dynamic(["config_probe","agent_config_probe","wordpress_scan","admin_scan","scanner","brute_force","brute-force","recon","botnet","c2","phishing","malware","unknown","generic"]);
+let generic = dynamic(["config_probe","agent_config_probe","wordpress_scan","admin_scan","scanner","brute_force","brute-force","recon","botnet","c2","phishing","malware","unknown","generic","source_exposure","cloud_creds","data_theft","webshell_hunt","webshell"]);
 // Reserved and documentation names never become keys.
 let noise_dom = (d:string) { d endswith ".invalid" or d endswith ".test" or d endswith ".example" or d endswith ".localhost" or d in ("example.com", "example.net", "example.org") };
 // reg(): the registrable domain, so a.example.com and b.example.com group as example.com.
@@ -72,7 +72,7 @@ let Actors = union isfuzzy=true (datatable(Slug:string, About:string)[]), (Threa
 // One row per case and key, whichever path found it, joined to the case's status, classification and date.
 union FromLabels, FromEntities
 | distinct IncidentNumber, Key
-| join kind=inner (Inc | project IncidentNumber, Status, Classification, ClassificationComment, CreatedTime) on IncidentNumber
+| join kind=inner (Inc | extend CaseNo = iff(isnotempty(ProviderIncidentId), ProviderIncidentId, tostring(IncidentNumber)) | project IncidentNumber, CaseNo, Status, Classification, ClassificationComment, CreatedTime) on IncidentNumber
 | order by IncidentNumber asc
 // Per key: how many cases, how many are still open, how your team closed the rest,
 // the first and last dates, and the case list (up to 50).
@@ -84,8 +84,8 @@ union FromLabels, FromEntities
     BenignOrFalse = countif(Classification in ("BenignPositive", "FalsePositive")),
     FirstCase = min(CreatedTime),
     LastCase = max(CreatedTime),
-    Notes = make_list_if(strcat("#", IncidentNumber, ": ", ClassificationComment), Status == "Closed" and isnotempty(ClassificationComment), 50),
-    CaseList = make_list(strcat("#", IncidentNumber, " ", Status, iff(Status == "Closed", strcat(" (", Classification, ")"), "")), 50)
+    Notes = make_list_if(strcat("case ", CaseNo, ": ", ClassificationComment), Status == "Closed" and isnotempty(ClassificationComment), 50),
+    CaseList = make_list(strcat(CaseNo, iff(Status == "Closed", strcat(" (closed: ", Classification, ")"), strcat(" (", tolower(Status), ")"))), 50)
     by Key
 // Only keys shared by min_cases or more cases raise anything.
 | where Cases >= min_cases
@@ -94,7 +94,7 @@ union FromLabels, FromEntities
 | extend CaseNumbers = strcat_array(CaseList, ", ")
 // Teach: what the key means, who it is, what you decided before, what next.
 | join kind=leftouter Actors on $left.KeyValue == $right.Slug
-| extend Hook = case(KeyType == "net", "Same neighborhood, different door.", KeyType == "dom", "Same domain, new costume.", KeyType == "fam", "A familiar name.", "Same toolbox.")
+| extend KeyLabel = case(KeyType == "net", strcat("the network ", KeyValue), KeyType == "dom", strcat("the domain ", KeyValue), KeyType == "fam", strcat("the family or actor ", KeyValue), strcat("the tool ", KeyValue))
 | extend Meaning = case(
     KeyType == "net", strcat("These cases share the network ", KeyValue, " (256 neighboring addresses), and the DugganUSA feed lists an address in it. Operators often rent neighbors from one host: a repeat is often the same operator next door."),
     KeyType == "dom", strcat("These cases share the registered domain ", KeyValue, " (the part someone paid for), and the DugganUSA feed lists it. Subdomains are cheap to change; the registered domain is not."),
@@ -105,10 +105,16 @@ union FromLabels, FromEntities
 | extend Next = case(TruePositive > 0, "Your team confirmed this before. Handle the open cases the same way.",
     Closed > 0 and BenignOrFalse == Closed, "Every closed case was benign or false. If that holds, an automation rule can close new ones with a note. If our feed is wrong, tell support@dugganusa.com and we fix it.",
     "Read the cases oldest first.")
-| extend Story = substring(strcat(Hook, " ", Meaning, iff(isnotempty(About), strcat(" Who: ", About), ""), " Before: ", Before, " Next: ", Next, " Cases: ", CaseNumbers), 0, 4800)
+// One pattern case per SET of cases: keys that name exactly the same cases are one event, not several.
+| summarize arg_min(Key, *), Shared = make_set(KeyLabel, 20) by CaseNumbers
+| extend Others = set_difference(Shared, pack_array(KeyLabel))
+| extend KeyLabel = iff(array_length(Others) > 0, strcat(KeyLabel, " (also ", strcat_array(array_slice(Others, 0, 4), ", "), ")"), KeyLabel)
+| extend Todo = iff(Open > 0, strcat(Open, " still open: start with the oldest open one."), "All are closed. Nothing to do.")
+// Plain order for the person working the queue: what to do, which cases, what they share, then the background.
+| extend Story = substring(strcat("What to do: ", Todo, " Next: ", Next, " Cases (Defender portal numbers): ", CaseNumbers, ". What they share: ", KeyLabel, ". Before: ", Before, " Why it matters: ", Meaning, iff(isnotempty(About), strcat(" Who: ", About), ""), " This case is information only."), 0, 4800)
 // DomainName and MalwareName feed the rule's entity mapping, so the new case links to the domain or family.
 | extend DomainName = iff(KeyType == "dom", KeyValue, ""), MalwareName = iff(KeyType == "fam", KeyValue, "")
 // The newest case's time is the alert time.
 | extend timestamp = LastCase
-| project timestamp, Key, KeyType, KeyValue, Cases, Open, Closed, TruePositive, BenignOrFalse, FirstCase, LastCase, CaseNumbers, DomainName, MalwareName, Story, Meaning, About, Before, Next
+| project timestamp, Key, KeyType, KeyValue, KeyLabel, Todo, Cases, Open, Closed, TruePositive, BenignOrFalse, FirstCase, LastCase, CaseNumbers, DomainName, MalwareName, Story, Meaning, About, Before, Next
 | order by Cases desc
