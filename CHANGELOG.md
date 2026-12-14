@@ -2,6 +2,15 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.16.1] - 2026-12-14
+
+### Fixed: repeating case pattern, from our own case 95
+- **Pattern cases lead with what to do.** The text now reads in working order: what to do ("3 still open: start with the oldest open one", or "All are closed. Nothing to do"), the next step, the cases, what they share in plain words ("the network 45.138.12.0/24"), what your team decided before, then why it matters. The opening one-liners ("A familiar name.", "Same neighborhood, different door.") are gone.
+- **Portal case numbers.** Case numbers, including in quoted closing notes, are the ones the Defender portal shows (`ProviderIncidentId`), not Sentinel's internal `IncidentNumber`, which differ in the unified portal. A pattern case had listed "#95" while being case 95 itself.
+- **One pattern case per set of cases.** Keys that name exactly the same cases raise one pattern case ("also the network ..."), not one per key. In our workspace four pattern cases for one event became one.
+- **Closed on creation (new parameter `CloseOnCreate`, default `true`).** An automation rule closes each pattern case as soon as it is created (classification Undetermined, with a comment). It records the pattern without sitting in your queue; the cases it lists are untouched.
+- **Edge canary behaviours are never families.** `source_exposure`, `cloud_creds`, `data_theft`, `webshell_hunt` and `webshell` describe what a scanner tried, not who it is. `DUSA-Enrich-Incident` no longer writes them as `DUSA-fam:` labels and the pattern rule no longer groups cases by them.
+
 ## [1.16.0] - 2026-12-13
 
 ### Added: indicator labels in every hunt
