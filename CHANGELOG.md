@@ -2,6 +2,13 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.16.2] - 2026-12-14
+
+### Fixed: case text, read from the queue
+- **Related-cases comments use portal case numbers.** `DUSA-Enrich-Incident` listed related cases, the "last time" case, the confirmed-malicious case and the severity-raise note by Sentinel's internal `IncidentNumber`. In the unified Defender portal that number can differ from the one shown (`ProviderIncidentId`), so "#46" could point at a different, real case. The comment now shows the portal's number.
+- **Pattern case titles in plain words.** "DUSA: repeating case pattern on DUSA-net:1.2.3.0/24" now reads "DUSA: repeating case pattern on the network 1.2.3.0/24 (4 cases, information only)". Grouping still uses the internal key.
+- **Edge Shield second-surface cases lead with what to do.** The text opens with the action (or "nothing urgent"), then what happened. The opening one-liner is gone.
+
 ## [1.16.1] - 2026-12-14
 
 ### Fixed: repeating case pattern, from our own case 95

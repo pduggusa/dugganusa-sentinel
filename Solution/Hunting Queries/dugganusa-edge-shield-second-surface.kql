@@ -29,8 +29,9 @@ Other
 | join kind=inner Edge on IP
 | extend Severity = iff(SignInSucceeded, "High", "Medium")
 // Teach: what happened, in order, and what to do.
-| extend Story = substring(strcat("Two surfaces, one visitor. Edge Shield ", iff(Basis == "observed", "blocked an address DugganUSA sensors had seen attacking", "acted on an address DugganUSA lists"), " ", EdgeHits, " times at your website (", strcat_array(EdgeTried, ", "), iff(array_length(Cves) > 0, strcat("; CVEs ", strcat_array(Cves, ", ")), ""), "). The same address then showed up in ", strcat_array(Surfaces, ", "), ": ", strcat_array(Seen, " | "), ". ",
-    iff(SignInSucceeded, "A sign-in from this address SUCCEEDED. Treat the account as compromised: revoke its sessions, reset its credentials and check what it did.",
-      "Nothing from this address succeeded in these logs: your controls held. Blocking it in Conditional Access (named locations) or your firewall closes the second door too.")), 0, 4800)
+| extend Story = substring(strcat(
+    iff(SignInSucceeded, "What to do first: a sign-in from this address SUCCEEDED. Treat the account as compromised: revoke its sessions, reset its credentials and check what it did.",
+      "What to do: nothing urgent. Nothing from this address succeeded in these logs, so your controls held. Optional: block it in Conditional Access (named locations) or your firewall to close the second door too."),
+    " What happened: Edge Shield ", iff(Basis == "observed", "blocked an address DugganUSA sensors had seen attacking", "acted on an address DugganUSA lists"), " ", EdgeHits, " times at your website (", strcat_array(EdgeTried, ", "), iff(array_length(Cves) > 0, strcat("; CVEs ", strcat_array(Cves, ", ")), ""), "). The same address then showed up in ", strcat_array(Surfaces, ", "), ": ", strcat_array(Seen, " | "), "."), 0, 4800)
 | extend Account = tostring(Accounts[0]), timestamp = OtherLast
 | project timestamp, IP, Severity, Story, EdgeHits, EdgeFirst, EdgeLast, OtherHits, OtherFirst, OtherLast, Surfaces = strcat_array(Surfaces, ", "), Accounts = strcat_array(Accounts, ", "), Account, Cves = strcat_array(Cves, ", "), Basis

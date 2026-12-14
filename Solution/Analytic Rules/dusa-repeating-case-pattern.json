@@ -58,7 +58,7 @@
           "aggregationKind": "AlertPerResult"
         },
         "alertDetailsOverride": {
-          "alertDisplayNameFormat": "DUSA: repeating case pattern on {{Key}}",
+          "alertDisplayNameFormat": "DUSA: repeating case pattern on {{KeyLabel}} ({{Cases}} cases, information only)",
           "alertDescriptionFormat": "{{Story}}"
         },
         "customDetails": {
