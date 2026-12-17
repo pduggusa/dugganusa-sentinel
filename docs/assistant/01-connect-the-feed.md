@@ -33,7 +33,7 @@ az deployment group create --resource-group YOUR_RG \
   --parameters workspaceName=YOUR_WORKSPACE
 ```
 
-**Content hub instead?** The "DugganUSA Threat Intelligence" solution is submitted to Microsoft and not listed yet. Until it is, use this card. Once listed, install it for the rules, hunting queries and workbook, but do not create a second connection from its connector page if this one exists.
+**Content hub instead?** The "DugganUSA Threat Intelligence" solution is live in [Microsoft Marketplace](https://marketplace.microsoft.com/en-us/product/dugganusa.azure-sentinel-solution-dugganusa) since December 17, 2026. Install it for the rules, hunting queries and workbook, but do not create a second connection from its connector page if this one exists.
 
 ## How to verify
 

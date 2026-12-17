@@ -23,7 +23,7 @@ Step-by-step cards for each job are in [`docs/assistant/`](docs/assistant/README
 | Path | What it gives | Status | Card |
 |---|---|---|---|
 | 1. **Deploy to Azure** (TAXII connector) | Indicators in `ThreatIntelIndicators`, three hunting queries | Live. Use this today | [01](docs/assistant/01-connect-the-feed.md) |
-| 2. **Content hub solution** "DugganUSA Threat Intelligence" | Same connection, plus 5 analytic rules, 8 hunting queries, a workbook | Submitted to Microsoft (Azure/Azure-Sentinel PR #15880), **not listed yet**. Searching the Content hub for "DugganUSA" finds nothing until it is | [01](docs/assistant/01-connect-the-feed.md) |
+| 2. **Content hub solution** "DugganUSA Threat Intelligence" | Same connection, plus 5 analytic rules, 8 hunting queries, a workbook | **Live in [Microsoft Marketplace](https://marketplace.microsoft.com/en-us/product/dugganusa.azure-sentinel-solution-dugganusa)** since 2026-12-17 (version 3.2.2). On that day a search inside the Sentinel Content hub did not show it yet, so send people to the Marketplace link | [01](docs/assistant/01-connect-the-feed.md) |
 | 3. **Enrich playbook** `DUSA-Enrich-Incident` | A comment, `DUSA:<verdict>` tags and `DUSA-net/dom/fam/tool` group labels on every new incident, plus a related-cases comment (open and closed, "what we did last time") | Live. Free keys get the verdict (25 lookups a day); **Pro** fills every column | [04](docs/assistant/04-deploy-the-enrich-playbook.md) |
 | 4. **Defender XDR** advanced hunting and custom detections | Matches against device and mail telemetry, hourly alerts | Live (queries syntax- and schema-checked; device and mail queries not yet run against live telemetry) | [05](docs/assistant/05-hunt-in-defender-xdr.md) |
 
@@ -73,7 +73,7 @@ Sentinel re-writes every active indicator every 7 to 10 days, so look back 14 da
 
 - Connect: https://docs.dugganusa.com/siem/sentinel/
 - Am I ready?: https://docs.dugganusa.com/siem/am-i-ready/
-- Content hub (submitted): https://docs.dugganusa.com/siem/sentinel-content-hub/
+- Sentinel solution (live in Marketplace): https://docs.dugganusa.com/siem/sentinel-content-hub/
 - Enrich incidents: https://docs.dugganusa.com/siem/enrich-incidents/
 - Defender XDR hunting and detections: https://docs.dugganusa.com/siem/defender-xdr/
 - Our intel in Defender (Intel explorer, ingestion rules): https://docs.dugganusa.com/siem/defender-threat-intelligence/
