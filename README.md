@@ -49,7 +49,7 @@ Microsoft's notice, as Microsoft words it: "When you deploy this template, Micro
 
 ## Microsoft Sentinel Content hub solution: install it now (3.3.1)
 
-You do not have to wait for Microsoft's review. The **DugganUSA Threat Intelligence** Content hub solution is in review as [Azure/Azure-Sentinel PR #15880](https://github.com/Azure/Azure-Sentinel/pull/15880). Version 3.3.0 is built with Microsoft's own V3.1 packaging tool and passes its template checks (arm-ttk: 50 passed, 0 failed). It installs into your Sentinel workspace from here, today:
+Microsoft merged version 3.2.2 of the **DugganUSA Threat Intelligence** solution into its Azure-Sentinel repository on December 16, 2026 ([PR #15880](https://github.com/Azure/Azure-Sentinel/pull/15880)). It may take time to appear in Content hub. The package here is newer, 3.3.1, and adds the NemesIIS and ARTEX rules, which 3.2.2 does not have. The 3.3 package is built with Microsoft's own V3.1 packaging tool; version 3.3.0 passed its template checks (arm-ttk: 50 passed, 0 failed). You can install 3.3.1 into your Sentinel workspace from here, today:
 
 [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FContentHub%2FmainTemplate.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fpduggusa%2Fdugganusa-sentinel%2Fmain%2FContentHub%2FcreateUiDefinition.json)
 
@@ -63,7 +63,7 @@ What it installs:
 
 The NemesIIS and ARTEX rules are built from behaviors published by Microsoft Threat Intelligence, eSentire and Huntress in December 2026; credit for the findings is theirs. The four post-exploitation rules need Microsoft Defender for Endpoint process and file telemetry. The request-shape rule needs IIS logs collected by the Azure Monitor Agent.
 
-How we tested them: every rule ran in Advanced Hunting in our own Defender tenant. Each rule was then fed synthetic attack rows, where it fired, and look-alike harmless rows, where it stayed quiet. The IIS request-shape rule caught all 13 real NemesIIS exploit requests our edge blocked on December 10 to 12 (as received, decoded, and as IIS logs non-ASCII characters), and none of the legitimate cookieless-session URLs we gave it. Our tenant has no Defender for Endpoint device telemetry, so the process and file rules have not run against real endpoint activity yet.
+How we tested them: every rule ran in Advanced Hunting in our own Defender tenant. Each rule was then fed synthetic attack rows, where it fired, and look-alike harmless rows, where it stayed quiet. The IIS request-shape rule caught all 13 real NemesIIS exploit requests our edge blocked on December 10 to 12 (as received, decoded, and as IIS logs non-ASCII characters), and none of the legitimate cookieless-session URLs we gave it. One of our own devices was onboarded for the separate indicator-alert test described below, but Advanced Hunting in our tenant held no device process or file events when we checked on December 16, 2026. So the process and file rules have not run against real endpoint activity yet.
 
 The rule and detection files are in [`ContentHub/analytic-rules`](ContentHub/analytic-rules) and [`ContentHub/xdr-detections`](ContentHub/xdr-detections) if you would rather copy one in by hand.
 
