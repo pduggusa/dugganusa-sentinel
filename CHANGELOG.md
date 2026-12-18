@@ -2,6 +2,17 @@
 
 All notable changes to the DugganUSA Microsoft Sentinel Connector are documented here.
 
+## [1.17.0] - 2026-12-18
+
+### Added: the ARTEX operator's signs from Infrawatch (Content hub solution 3.3.2)
+Infrawatch's December 11 report on the ARTEX operator that reached 81 US government web servers through NemesIIS (CVE-2026-142748) published signs our rules did not look for. They do now. Every string below is copied from its Appendix A.
+- **NemesIIS request shape 1.2.0** (IIS logs) also raises a case for the exploit harness's User-Agent `nemesiis-cve-2026-142748-poc`, for any request to a web shell named `g` plus 10 hex characters `.aspx` or ending `.q7x`, and for `.aspx`, `.ashx` or `.q7x` requests sent with exactly `Mozilla/5.0 (Windows NT 10.0; Win64; x64)` and nothing after it (the string the operator's shell-calling scripts send; real browsers add more). The case lists which sign fired.
+- **ARTEX or NemesIIS marker 1.2.0** also matches `NEMESIIS-R`, `NEMESIIS-EXEC` and `NEMESIIS-FILE`.
+- **NemesIIS follow-on artifacts 1.1.0** also finds those web shell files being written, the operator's logs in a Temp folder (`drv####.log`, `tdrv####.log`, `mrsx####.logs`, `mrsx.log`, `sysout4400.txt`), its tools by name (`mrsx.exe`, `tdrv2.exe`, `ps64.exe`, `svc64.exe`, and `d.exe` started by the IIS worker) and the six file hashes Infrawatch published.
+- Not added, because Infrawatch does not state them: where the tools were dropped, and any `web.config` change. The `X-NemesIIS` response header and response-body markers are not in IIS logs, so no rule can see them there.
+- Checked before release: the queries parse, they ran over seven days of our own Defender data with no matches, and each new pattern was tested against examples it must catch and must not (a real browser User-Agent, a short `g12345.aspx`, an ordinary `debug.log`). Azure template validation passed.
+- To get it: Content hub shows an update once Microsoft publishes 3.3.2; until then, redeploy from this repo's Content hub button. Existing rules keep their IDs and update in place.
+
 ## [1.16.2] - 2026-12-14
 
 ### Fixed: case text, read from the queue

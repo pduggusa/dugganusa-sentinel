@@ -76,7 +76,7 @@
     "email": "butterbot@dugganusa.com",
     "_email": "[variables('email')]",
     "_solutionName": "DugganUSA Threat Intelligence",
-    "_solutionVersion": "3.3.1",
+    "_solutionVersion": "3.3.2",
     "solutionId": "dugganusa.azure-sentinel-solution-dugganusa",
     "_solutionId": "[variables('solutionId')]",
     "analyticRuleObject1": {
@@ -129,7 +129,7 @@
       "_analyticRulecontentProductId7": "[concat(take(variables('_solutionId'),50),'-','ar','-', uniqueString(concat(variables('_solutionId'),'-','AnalyticsRule','-','67dbf549-159a-45b8-bbec-ab719f890544','-', '1.0.1')))]"
     },
     "analyticRuleObject8": {
-      "analyticRuleVersion8": "1.1.0",
+      "analyticRuleVersion8": "1.2.0",
       "_analyticRulecontentId8": "281f90e2-af75-4cf0-83a7-d442349620b4",
       "analyticRuleId8": "[resourceId('Microsoft.SecurityInsights/AlertRuleTemplates', '281f90e2-af75-4cf0-83a7-d442349620b4')]",
       "analyticRuleTemplateSpecName8": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/',concat(parameters('workspace'),'-ar-',uniquestring('281f90e2-af75-4cf0-83a7-d442349620b4')))]",
@@ -150,14 +150,14 @@
       "_analyticRulecontentProductId10": "[concat(take(variables('_solutionId'),50),'-','ar','-', uniqueString(concat(variables('_solutionId'),'-','AnalyticsRule','-','14b23d9f-1b3a-4123-87eb-28c178b7dd75','-', '1.0.0')))]"
     },
     "analyticRuleObject11": {
-      "analyticRuleVersion11": "1.0.0",
+      "analyticRuleVersion11": "1.1.0",
       "_analyticRulecontentId11": "cc7c8e02-1fad-4e0c-88db-4ec3d6d91330",
       "analyticRuleId11": "[resourceId('Microsoft.SecurityInsights/AlertRuleTemplates', 'cc7c8e02-1fad-4e0c-88db-4ec3d6d91330')]",
       "analyticRuleTemplateSpecName11": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/',concat(parameters('workspace'),'-ar-',uniquestring('cc7c8e02-1fad-4e0c-88db-4ec3d6d91330')))]",
       "_analyticRulecontentProductId11": "[concat(take(variables('_solutionId'),50),'-','ar','-', uniqueString(concat(variables('_solutionId'),'-','AnalyticsRule','-','cc7c8e02-1fad-4e0c-88db-4ec3d6d91330','-', '1.0.0')))]"
     },
     "analyticRuleObject12": {
-      "analyticRuleVersion12": "1.1.0",
+      "analyticRuleVersion12": "1.2.0",
       "_analyticRulecontentId12": "6707e8d6-b260-4436-882a-369c4a19d11a",
       "analyticRuleId12": "[resourceId('Microsoft.SecurityInsights/AlertRuleTemplates', '6707e8d6-b260-4436-882a-369c4a19d11a')]",
       "analyticRuleTemplateSpecName12": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/',concat(parameters('workspace'),'-ar-',uniquestring('6707e8d6-b260-4436-882a-369c4a19d11a')))]",
@@ -231,7 +231,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSAIPIndicatorNetworkSession_AnalyticalRules Analytics Rule with template version 3.3.1",
+        "description": "DugganUSAIPIndicatorNetworkSession_AnalyticalRules Analytics Rule with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('analyticRuleObject1').analyticRuleVersion1]",
@@ -382,7 +382,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSADomainIndicatorDns_AnalyticalRules Analytics Rule with template version 3.3.1",
+        "description": "DugganUSADomainIndicatorDns_AnalyticalRules Analytics Rule with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('analyticRuleObject2').analyticRuleVersion2]",
@@ -531,7 +531,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSAIPIndicatorSignin_AnalyticalRules Analytics Rule with template version 3.3.1",
+        "description": "DugganUSAIPIndicatorSignin_AnalyticalRules Analytics Rule with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('analyticRuleObject3').analyticRuleVersion3]",
@@ -680,7 +680,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSAIPIndicatorSigninNonInteractive_AnalyticalRules Analytics Rule with template version 3.3.1",
+        "description": "DugganUSAIPIndicatorSigninNonInteractive_AnalyticalRules Analytics Rule with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('analyticRuleObject4').analyticRuleVersion4]",
@@ -829,7 +829,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSAIPIndicatorSigninFailedDigest_AnalyticalRules Analytics Rule with template version 3.3.1",
+        "description": "DugganUSAIPIndicatorSigninFailedDigest_AnalyticalRules Analytics Rule with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('analyticRuleObject5').analyticRuleVersion5]",
@@ -961,7 +961,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSAIPIndicatorSigninFailedDigestNonInteractive_AnalyticalRules Analytics Rule with template version 3.3.1",
+        "description": "DugganUSAIPIndicatorSigninFailedDigestNonInteractive_AnalyticalRules Analytics Rule with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('analyticRuleObject6').analyticRuleVersion6]",
@@ -1093,7 +1093,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSALeakedSecretInLogs_AnalyticalRules Analytics Rule with template version 3.3.1",
+        "description": "DugganUSALeakedSecretInLogs_AnalyticalRules Analytics Rule with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('analyticRuleObject7').analyticRuleVersion7]",
@@ -1253,7 +1253,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSANemesIISArtexMarker_AnalyticalRules Analytics Rule with template version 3.3.1",
+        "description": "DugganUSANemesIISArtexMarker_AnalyticalRules Analytics Rule with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('analyticRuleObject8').analyticRuleVersion8]",
@@ -1270,7 +1270,7 @@
                 "description": "Identifies process command lines carrying the markers that NemesIIS (CVE-2026-142748) exploitation and the ARTEX agentic offensive framework write into the commands they run: \"artex-\" followed by an intent number (Microsoft Threat Intelligence, December 11, 2026: ARTEX \"frequently writes its framework name and an intent number into the commands it runs\"), the four signs CrowdStrike published for ARTEX (VAPOR PANDA reporting: artx or artex as a command-line parameter, \"art18-\" comments in administration commands, and the C:\\ProgramData\\artx5v\\ directory; artx-prefixed cloud roles are out of scope for a process rule), and the NEMESIIS-RCE / NEMESIIS-END echo markers used by public exploit code to confirm execution (Huntress, December 2026). A marker identifies the tool, not the operator: ARTEX code circulated publicly after October 8, 2026. Treat a hit on an IIS server as evidence of exploitation: patch (December 8 .NET Framework update and December 10 out-of-band Windows update), reboot, rotate the ASP.NET machine keys and run a compromise assessment. Requires Microsoft Defender for Endpoint process telemetry.",
                 "displayName": "DugganUSA - ARTEX or NemesIIS marker in a process command line",
                 "enabled": false,
-                "query": "// Markers, each held to the position it appears in, so product names and ordinary words do not fire:\n// artex-<intent number> (Microsoft), art18- comment prefix, C:\\ProgramData\\artx5v\\, artx or artex as a parameter value (CrowdStrike).\nlet markerRx = @\"(?i)(\\bartex-\\d\u007b2,6\u007d\\b|\\bart18-|\\\\programdata\\\\artx5v\\\\|(\\s--?[a-z][\\w-]\u007b0,30\u007d[ =:]|\\s/[a-z][\\w-]\u007b0,30\u007d:)\\s*['\"\"]?arte?x\\b)\";\nDeviceProcessEvents\n| where Timestamp > ago(1h)\n| where ProcessCommandLine matches regex markerRx or FolderPath matches regex markerRx\n    or ProcessCommandLine has_any (\"NEMESIIS-RCE\", \"NEMESIIS-END\")\n| extend Marker = case(\n    ProcessCommandLine has_any (\"NEMESIIS-RCE\", \"NEMESIIS-END\"), \"NEMESIIS\",\n    ProcessCommandLine matches regex @\"(?i)\\bartex-\\d\u007b2,6\u007d\\b\", extract(@\"(?i)\\b(artex-\\d\u007b2,6\u007d)\\b\", 1, ProcessCommandLine),\n    ProcessCommandLine matches regex @\"(?i)\\bart18-\", \"art18-\",\n    FolderPath matches regex @\"(?i)\\\\programdata\\\\artx5v\\\\\" or ProcessCommandLine matches regex @\"(?i)\\\\programdata\\\\artx5v\\\\\", \"artx5v\",\n    \"ARTEX parameter\")\n| project Timestamp, DeviceId, DeviceName, AccountName, AccountDomain, FileName, FolderPath, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine, Marker, ReportId\n",
+                "query": "// Markers, each held to the position it appears in, so product names and ordinary words do not fire:\n// artex-<intent number> (Microsoft), art18- comment prefix, C:\\ProgramData\\artx5v\\, artx or artex as a parameter value (CrowdStrike);\n// NEMESIIS-RCE and NEMESIIS-END (CrowdStrike), NEMESIIS-R, NEMESIIS-EXEC and NEMESIIS-FILE (Infrawatch, December 11, 2026).\nlet markerRx = @\"(?i)(\\bartex-\\d\u007b2,6\u007d\\b|\\bart18-|\\\\programdata\\\\artx5v\\\\|(\\s--?[a-z][\\w-]\u007b0,30\u007d[ =:]|\\s/[a-z][\\w-]\u007b0,30\u007d:)\\s*['\"\"]?arte?x\\b)\";\nlet nemesiisMarkers = dynamic([\"NEMESIIS-RCE\", \"NEMESIIS-END\", \"NEMESIIS-R\", \"NEMESIIS-EXEC\", \"NEMESIIS-FILE\"]);\nDeviceProcessEvents\n| where Timestamp > ago(1h)\n| where ProcessCommandLine matches regex markerRx or FolderPath matches regex markerRx\n    or ProcessCommandLine has_any (nemesiisMarkers)\n| extend Marker = case(\n    ProcessCommandLine has_any (nemesiisMarkers), \"NEMESIIS\",\n    ProcessCommandLine matches regex @\"(?i)\\bartex-\\d\u007b2,6\u007d\\b\", extract(@\"(?i)\\b(artex-\\d\u007b2,6\u007d)\\b\", 1, ProcessCommandLine),\n    ProcessCommandLine matches regex @\"(?i)\\bart18-\", \"art18-\",\n    FolderPath matches regex @\"(?i)\\\\programdata\\\\artx5v\\\\\" or ProcessCommandLine matches regex @\"(?i)\\\\programdata\\\\artx5v\\\\\", \"artx5v\",\n    \"ARTEX parameter\")\n| project Timestamp, DeviceId, DeviceName, AccountName, AccountDomain, FileName, FolderPath, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine, Marker, ReportId\n",
                 "queryFrequency": "PT1H",
                 "queryPeriod": "PT1H",
                 "severity": "High",
@@ -1401,7 +1401,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSANemesIISIISWorkerRecon_AnalyticalRules Analytics Rule with template version 3.3.1",
+        "description": "DugganUSANemesIISIISWorkerRecon_AnalyticalRules Analytics Rule with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('analyticRuleObject9').analyticRuleVersion9]",
@@ -1550,7 +1550,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSANemesIISMachineKeyHunt_AnalyticalRules Analytics Rule with template version 3.3.1",
+        "description": "DugganUSANemesIISMachineKeyHunt_AnalyticalRules Analytics Rule with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('analyticRuleObject10').analyticRuleVersion10]",
@@ -1698,7 +1698,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSANemesIISFollowOnArtifacts_AnalyticalRules Analytics Rule with template version 3.3.1",
+        "description": "DugganUSANemesIISFollowOnArtifacts_AnalyticalRules Analytics Rule with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('analyticRuleObject11').analyticRuleVersion11]",
@@ -1715,7 +1715,7 @@
                 "description": "Identifies artifacts that researchers published for implants dropped after NemesIIS (CVE-2026-142748) exploitation in December 2026. From eSentire (December 10): the FleetAgent V8 remote-access tool saved as C:\\ProgramData\\winsvc.exe, side-loaded through a WINMM.dll in a Windows\\Temp folder, and kept alive by a scheduled task named WinWatchdog. From Huntress (December 12): keyed web shells named _vti_<6 hex>.aspx in writable IIS folders (aspnet_client, system_web, Config, App_Start), and a one-shot scheduled task under \\Microsoft\\Windows\\DeviceHealth\\ that runs MSBuild.exe as SYSTEM on C:\\ProgramData\\DeviceHealth_<id>\\project.xml to load a file-encrypting payload that renames files to .sorry. Requires Microsoft Defender for Endpoint process and file telemetry.",
                 "displayName": "DugganUSA - NemesIIS follow-on persistence and ransomware loader artifacts",
                 "enabled": false,
-                "query": "let procs =\n    DeviceProcessEvents\n    | where Timestamp > ago(1h)\n    | where (FileName =~ \"schtasks.exe\" and ProcessCommandLine has \"WinWatchdog\")\n        or (FileName =~ \"msbuild.exe\" and ProcessCommandLine has @\"\\ProgramData\\DeviceHealth_\")\n        or (FolderPath =~ @\"C:\\ProgramData\\winsvc.exe\")\n    | extend Artifact = case(ProcessCommandLine has \"WinWatchdog\", \"WinWatchdog task\", FileName =~ \"msbuild.exe\", \"DeviceHealth MSBuild loader\", \"winsvc.exe in ProgramData\"),\n             Path = FolderPath;\nlet files =\n    DeviceFileEvents\n    | where Timestamp > ago(1h)\n    | where ActionType in (\"FileCreated\", \"FileRenamed\", \"FileModified\")\n    | where FolderPath =~ @\"C:\\ProgramData\\winsvc.exe\"\n        or (FileName =~ \"winmm.dll\" and FolderPath has @\"\\Windows\\Temp\\\")\n        or (FileName matches regex @\"(?i)^_vti_[0-9a-f]\u007b6\u007d\\.aspx$\")\n        or FolderPath has @\"\\ProgramData\\DeviceHealth_\"\n    | extend Artifact = case(FileName =~ \"winmm.dll\", \"WINMM.dll in Windows\\\\Temp\", FileName startswith \"_vti_\", \"_vti_ web shell\", FolderPath has \"DeviceHealth_\", \"DeviceHealth staging folder\", \"winsvc.exe in ProgramData\"),\n             Path = FolderPath, ProcessCommandLine = InitiatingProcessCommandLine, AccountName = InitiatingProcessAccountName, AccountDomain = InitiatingProcessAccountDomain;\nunion procs, files\n| summarize FirstSeen = min(Timestamp), LastSeen = max(Timestamp), Artifacts = make_set(Artifact, 10), Paths = make_set(Path, 20), ProcessCommandLine = take_any(ProcessCommandLine)\n    by DeviceId, DeviceName, AccountName, AccountDomain\n| extend timestamp = LastSeen, ArtifactList = strcat_array(Artifacts, \", \")\n",
+                "query": "// Infrawatch (December 11, 2026), ARTEX operator: loader d.exe, runner mrsx.exe, test program tdrv2.exe, public PrintSpoofer64\n// served as ps64.exe and svc64.exe; web shells g<10 hex>.aspx and *.q7x; logs in %TEMP%. File hashes are from its Appendix A.\nlet artexHashes = dynamic([\"32265dba6092b3a07215cf747b4b74b5102c71121dbc517b536d1c8a2dc6e067\", \"1db82169abee385db44f332d5307ddc63a2f00dcc7cd6faeedfc9165daa0e93e\",\n    \"2aaa6cc9984ccb8c67847a985a37d8f76ddb5d77591fe21e94350296bac10519\", \"5291c6505d50e3d5797084929f250adddcc36f926bbe1bcf56af46c3bdae513c\",\n    \"ff8e50436785427fef9aff7c348a7293cbc820a13714d901e057bd7398b555af\", \"8524fbc0d73e711e69d60c64f1f1b7bef35c986705880643dd4d5e17779e586d\"]);\nlet artexLogRx = @\"(?i)^(t?drv\\d\u007b4\u007d\\.log|mrsx\\d\u007b4\u007d\\.logs|mrsx\\.log|sysout4400\\.txt)$\";\nlet procs =\n    DeviceProcessEvents\n    | where Timestamp > ago(1h)\n    | where (FileName =~ \"schtasks.exe\" and ProcessCommandLine has \"WinWatchdog\")\n        or (FileName =~ \"msbuild.exe\" and ProcessCommandLine has @\"\\ProgramData\\DeviceHealth_\")\n        or (FolderPath =~ @\"C:\\ProgramData\\winsvc.exe\")\n        or SHA256 in (artexHashes)\n        or FileName in~ (\"mrsx.exe\", \"tdrv2.exe\", \"ps64.exe\", \"svc64.exe\")\n        or (FileName =~ \"d.exe\" and InitiatingProcessFileName =~ \"w3wp.exe\")\n    | extend Artifact = case(ProcessCommandLine has \"WinWatchdog\", \"WinWatchdog task\", FileName =~ \"msbuild.exe\", \"DeviceHealth MSBuild loader\",\n                             SHA256 in (artexHashes), strcat(\"ARTEX tool by hash: \", FileName), FileName in~ (\"mrsx.exe\", \"tdrv2.exe\", \"ps64.exe\", \"svc64.exe\", \"d.exe\"), strcat(\"ARTEX tool name: \", FileName),\n                             \"winsvc.exe in ProgramData\"),\n             Path = FolderPath;\nlet files =\n    DeviceFileEvents\n    | where Timestamp > ago(1h)\n    | where ActionType in (\"FileCreated\", \"FileRenamed\", \"FileModified\")\n    | where FolderPath =~ @\"C:\\ProgramData\\winsvc.exe\"\n        or (FileName =~ \"winmm.dll\" and FolderPath has @\"\\Windows\\Temp\\\")\n        or (FileName matches regex @\"(?i)^_vti_[0-9a-f]\u007b6\u007d\\.aspx$\")\n        or FolderPath has @\"\\ProgramData\\DeviceHealth_\"\n        or FileName matches regex @\"(?i)^g[0-9a-f]\u007b10\u007d\\.aspx$\"\n        or FileName endswith \".q7x\"\n        or (FolderPath has @\"\\Temp\\\" and FileName matches regex artexLogRx)\n        or SHA256 in (artexHashes)\n    | extend Artifact = case(FileName =~ \"winmm.dll\", \"WINMM.dll in Windows\\\\Temp\", FileName startswith \"_vti_\", \"_vti_ web shell\", FolderPath has \"DeviceHealth_\", \"DeviceHealth staging folder\",\n                             FileName matches regex @\"(?i)^g[0-9a-f]\u007b10\u007d\\.aspx$\" or FileName endswith \".q7x\", \"ARTEX web shell\", FileName matches regex artexLogRx, \"ARTEX log in Temp\",\n                             SHA256 in (artexHashes), strcat(\"ARTEX tool by hash: \", FileName), \"winsvc.exe in ProgramData\"),\n             Path = FolderPath, ProcessCommandLine = InitiatingProcessCommandLine, AccountName = InitiatingProcessAccountName, AccountDomain = InitiatingProcessAccountDomain;\nunion procs, files\n| summarize FirstSeen = min(Timestamp), LastSeen = max(Timestamp), Artifacts = make_set(Artifact, 10), Paths = make_set(Path, 20), ProcessCommandLine = take_any(ProcessCommandLine)\n    by DeviceId, DeviceName, AccountName, AccountDomain\n| extend timestamp = LastSeen, ArtifactList = strcat_array(Artifacts, \", \")\n",
                 "queryFrequency": "PT1H",
                 "queryPeriod": "PT1H",
                 "severity": "High",
@@ -1850,7 +1850,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSANemesIISRequestShape_AnalyticalRules Analytics Rule with template version 3.3.1",
+        "description": "DugganUSANemesIISRequestShape_AnalyticalRules Analytics Rule with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('analyticRuleObject12').analyticRuleVersion12]",
@@ -1867,7 +1867,7 @@
                 "description": "Identifies requests in IIS web server logs that carry the NemesIIS (CVE-2026-142748) exploit shape: an ASP.NET cookieless-session token such as (X(A)) or (S(...)) followed by the compiler breakout that public exploit code and the December 2026 mass-exploitation wave use, namely a curly quote closing a string, \",1)\", Unicode line terminators (U+2028, U+2029, NEL, CR, LF, as raw characters, UTF-8 percent forms or %u forms), full-width quotes, and Visual Basic keywords (End Sub, Sub New, HttpContext), or a WinSxS traversal to aspnet_webadmin default.aspx. The cookieless token alone is legitimate and does not fire. Built from the request shapes published by Huntress and Microsoft Threat Intelligence and checked against 13 NemesIIS exploit requests the DugganUSA edge blocked on December 10 to 12, 2026. A hit means an exploit attempt reached the server, not that it succeeded: Huntress warns that status codes do not prove success. On a hit, confirm the server has the December 8 .NET Framework update and the December 10 out-of-band Windows update and was rebooted, then hunt the host with the DugganUSA NemesIIS process rules. Requires IIS logs in the workspace (W3CIISLog, collected by the Azure Monitor Agent).",
                 "displayName": "DugganUSA - NemesIIS exploit request shape in IIS logs",
                 "enabled": false,
-                "query": "let lookback = 1h;\nlet lineSep = unicode_codepoints_to_string(dynamic([8232]));\nlet rightQuote = unicode_codepoints_to_string(dynamic([8221]));\nlet leftQuote = unicode_codepoints_to_string(dynamic([8220]));\nlet fwQuote = unicode_codepoints_to_string(dynamic([65282]));\nlet paraSep = unicode_codepoints_to_string(dynamic([8233]));\nlet nel = unicode_codepoints_to_string(dynamic([133]));\nW3CIISLog\n| where TimeGenerated > ago(lookback)\n| extend Uri = strcat(csUriStem, \"?\", csUriQuery)\n// The ASP.NET cookieless-session token, (X(...)) or (S(...)), is legitimate on its own; the exploit adds the\n// compiler breakout after it. Match the breakout in its encoded, decoded and IIS-logged (non-ASCII as \"?\") forms.\n| where Uri matches regex @\"\\((X|S|A|F)\\([^)]\u007b0,64\u007d\\)\\)\"\n// Encoded quotes and VB line terminators: UTF-8 percent forms and %u forms (curly and full-width quotes, U+2028, U+2029, NEL, CR, LF).\n| where Uri matches regex @\"(?i)%(E2%80%A[89]|C2%85|E2%80%9[CD]|EF%BC%82|0A|0D)|%u(2028|2029|0085|201C|201D|FF02)\"\n    or Uri has_any (\"End%20Sub\", \"End+Sub\", \"End Sub\", \"Sub%20New\", \"Sub+New\", \"Sub New\", \"HttpContext\", \"WinSxS\", \"NEMESIIS\")\n    or Uri has lineSep or Uri has paraSep or Uri has nel or Uri has rightQuote or Uri has leftQuote or Uri has fwQuote\n    or Uri matches regex @'[\\x\u007b201C\u007d\\x\u007b201D\u007d\\x\u007bFF02\u007d?\"],1\\)'\n| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Requests = count(), Statuses = make_set(scStatus, 10),\n    SampleUri = take_any(substring(Uri, 0, 400)), Sites = make_set(sSiteName, 10)\n    by Computer, cIP\n| extend timestamp = LastSeen\n",
+                "query": "let lookback = 1h;\nlet lineSep = unicode_codepoints_to_string(dynamic([8232]));\nlet rightQuote = unicode_codepoints_to_string(dynamic([8221]));\nlet leftQuote = unicode_codepoints_to_string(dynamic([8220]));\nlet fwQuote = unicode_codepoints_to_string(dynamic([65282]));\nlet paraSep = unicode_codepoints_to_string(dynamic([8233]));\nlet nel = unicode_codepoints_to_string(dynamic([133]));\n// Infrawatch (December 11, 2026), ARTEX operator: the exploit harness sends User-Agent \"nemesiis-cve-2026-142748-poc\";\n// the scripts that call its web shells send exactly \"Mozilla/5.0 (Windows NT 10.0; Win64; x64)\" with nothing after it\n// (IIS logs spaces as \"+\"); the shells are named g<10 hex>.aspx or *.q7x.\nlet bareUA = dynamic([\"Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)\", \"Mozilla/5.0 (Windows NT 10.0; Win64; x64)\"]);\nW3CIISLog\n| where TimeGenerated > ago(lookback)\n| extend Uri = strcat(csUriStem, \"?\", csUriQuery)\n// The ASP.NET cookieless-session token, (X(...)) or (S(...)), is legitimate on its own; the exploit adds the\n// compiler breakout after it. Match the breakout in its encoded, decoded and IIS-logged (non-ASCII as \"?\") forms.\n| extend Breakout = Uri matches regex @\"\\((X|S|A|F)\\([^)]\u007b0,64\u007d\\)\\)\"\n    and (Uri matches regex @\"(?i)%(E2%80%A[89]|C2%85|E2%80%9[CD]|EF%BC%82|0A|0D)|%u(2028|2029|0085|201C|201D|FF02)\"\n      or Uri has_any (\"End%20Sub\", \"End+Sub\", \"End Sub\", \"Sub%20New\", \"Sub+New\", \"Sub New\", \"HttpContext\", \"WinSxS\", \"NEMESIIS\")\n      or Uri has lineSep or Uri has paraSep or Uri has nel or Uri has rightQuote or Uri has leftQuote or Uri has fwQuote\n      or Uri matches regex @'[\\x\u007b201C\u007d\\x\u007b201D\u007d\\x\u007bFF02\u007d?\"],1\\)')\n| extend Harness = csUserAgent =~ \"nemesiis-cve-2026-142748-poc\",\n    Shell = csUriStem matches regex @\"(?i)/g[0-9a-f]\u007b10\u007d\\.aspx$\" or csUriStem matches regex @\"(?i)\\.q7x$\",\n    ShellCaller = csUserAgent in (bareUA) and csUriStem matches regex @\"(?i)\\.(aspx|ashx|q7x)$\"\n| where Breakout or Harness or Shell or ShellCaller\n| extend Signal = case(Breakout, \"exploit request\", Harness, \"ARTEX exploit harness user agent\", Shell, \"request to an ARTEX-shaped web shell\", \"ARTEX web-shell caller user agent\")\n| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Requests = count(), Statuses = make_set(scStatus, 10),\n    SampleUri = take_any(substring(Uri, 0, 400)), Sites = make_set(sSiteName, 10), Signals = make_set(Signal, 4)\n    by Computer, cIP\n| extend timestamp = LastSeen, SignalList = strcat_array(Signals, \", \")\n",
                 "queryFrequency": "PT1H",
                 "queryPeriod": "PT1H",
                 "severity": "Medium",
@@ -1983,7 +1983,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSAIPIndicatorNetworkSession_HuntingQueries Hunting Query with template version 3.3.1",
+        "description": "DugganUSAIPIndicatorNetworkSession_HuntingQueries Hunting Query with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('huntingQueryObject1').huntingQueryVersion1]",
@@ -2069,7 +2069,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSADomainIndicatorDns_HuntingQueries Hunting Query with template version 3.3.1",
+        "description": "DugganUSADomainIndicatorDns_HuntingQueries Hunting Query with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('huntingQueryObject2').huntingQueryVersion2]",
@@ -2155,7 +2155,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSAIPIndicatorDeviceNetworkEvents_HuntingQueries Hunting Query with template version 3.3.1",
+        "description": "DugganUSAIPIndicatorDeviceNetworkEvents_HuntingQueries Hunting Query with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('huntingQueryObject3').huntingQueryVersion3]",
@@ -2241,7 +2241,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSADomainUrlIndicatorDeviceNetworkEvents_HuntingQueries Hunting Query with template version 3.3.1",
+        "description": "DugganUSADomainUrlIndicatorDeviceNetworkEvents_HuntingQueries Hunting Query with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('huntingQueryObject4').huntingQueryVersion4]",
@@ -2327,7 +2327,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSAIndicatorEmailUrlsAndClicks_HuntingQueries Hunting Query with template version 3.3.1",
+        "description": "DugganUSAIndicatorEmailUrlsAndClicks_HuntingQueries Hunting Query with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('huntingQueryObject5').huntingQueryVersion5]",
@@ -2413,7 +2413,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSAFileHashIndicatorDeviceEvents_HuntingQueries Hunting Query with template version 3.3.1",
+        "description": "DugganUSAFileHashIndicatorDeviceEvents_HuntingQueries Hunting Query with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('huntingQueryObject6').huntingQueryVersion6]",
@@ -2499,7 +2499,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSARetroHunt_HuntingQueries Hunting Query with template version 3.3.1",
+        "description": "DugganUSARetroHunt_HuntingQueries Hunting Query with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('huntingQueryObject7').huntingQueryVersion7]",
@@ -2585,7 +2585,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSALeakedSecretSweep_HuntingQueries Hunting Query with template version 3.3.1",
+        "description": "DugganUSALeakedSecretSweep_HuntingQueries Hunting Query with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('huntingQueryObject8').huntingQueryVersion8]",
@@ -2671,7 +2671,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSA Threat Intelligence data connector with template version 3.3.1",
+        "description": "DugganUSA Threat Intelligence data connector with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('dataConnectorVersion1')]",
@@ -3007,7 +3007,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "DugganUSAThreatIntelligence Workbook with template version 3.3.1",
+        "description": "DugganUSAThreatIntelligence Workbook with template version 3.3.2",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('workbookVersion1')]",
@@ -3093,7 +3093,7 @@
       "apiVersion": "2023-04-01-preview",
       "location": "[parameters('workspace-location')]",
       "properties": {
-        "version": "3.3.1",
+        "version": "3.3.2",
         "kind": "Solution",
         "contentSchemaVersion": "3.0.0",
         "displayName": "DugganUSA Threat Intelligence",
@@ -3387,7 +3387,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-9a82ac5f-d039-4ece-ad02-be2b2376123f",
                   "contentVersion": "3.2.2"
                 }
@@ -3481,7 +3481,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-9a82ac5f-d039-4ece-ad02-be2b2376123f",
                   "contentVersion": "3.2.2"
                 }
@@ -3502,7 +3502,7 @@
         "version": "3.2.2",
         "contentProvenance": {
           "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-          "packageVersion": "3.3.1",
+          "packageVersion": "3.3.2",
           "contentId": "xdr-9a82ac5f-d039-4ece-ad02-be2b2376123f",
           "contentVersion": "3.2.2",
           "requiredWorkloads": [
@@ -3607,7 +3607,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-c1372b99-168e-4c12-b120-d523bbd995ee",
                   "contentVersion": "3.2.2"
                 }
@@ -3699,7 +3699,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-c1372b99-168e-4c12-b120-d523bbd995ee",
                   "contentVersion": "3.2.2"
                 }
@@ -3720,7 +3720,7 @@
         "version": "3.2.2",
         "contentProvenance": {
           "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-          "packageVersion": "3.3.1",
+          "packageVersion": "3.3.2",
           "contentId": "xdr-c1372b99-168e-4c12-b120-d523bbd995ee",
           "contentVersion": "3.2.2",
           "requiredWorkloads": [
@@ -3829,7 +3829,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-6e914b6e-74f2-4589-ab52-44c06b13eb51",
                   "contentVersion": "3.2.3"
                 }
@@ -3925,7 +3925,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-6e914b6e-74f2-4589-ab52-44c06b13eb51",
                   "contentVersion": "3.2.3"
                 }
@@ -3946,7 +3946,7 @@
         "version": "3.2.3",
         "contentProvenance": {
           "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-          "packageVersion": "3.3.1",
+          "packageVersion": "3.3.2",
           "contentId": "xdr-6e914b6e-74f2-4589-ab52-44c06b13eb51",
           "contentVersion": "3.2.3",
           "requiredWorkloads": [
@@ -4044,7 +4044,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-d48faa29-0c46-498d-a4d8-0270ae1af1c3",
                   "contentVersion": "3.2.3"
                 }
@@ -4122,7 +4122,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-d48faa29-0c46-498d-a4d8-0270ae1af1c3",
                   "contentVersion": "3.2.3"
                 }
@@ -4143,7 +4143,7 @@
         "version": "3.2.3",
         "contentProvenance": {
           "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-          "packageVersion": "3.3.1",
+          "packageVersion": "3.3.2",
           "contentId": "xdr-d48faa29-0c46-498d-a4d8-0270ae1af1c3",
           "contentVersion": "3.2.3",
           "requiredWorkloads": [
@@ -4241,7 +4241,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-13500c07-3ec8-45bf-a88e-47cfd118094f",
                   "contentVersion": "3.2.2"
                 }
@@ -4319,7 +4319,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-13500c07-3ec8-45bf-a88e-47cfd118094f",
                   "contentVersion": "3.2.2"
                 }
@@ -4340,7 +4340,7 @@
         "version": "3.2.2",
         "contentProvenance": {
           "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-          "packageVersion": "3.3.1",
+          "packageVersion": "3.3.2",
           "contentId": "xdr-13500c07-3ec8-45bf-a88e-47cfd118094f",
           "contentVersion": "3.2.2",
           "requiredWorkloads": [
@@ -4456,7 +4456,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-404333e3-8229-4897-b954-3f59adab56f8",
                   "contentVersion": "3.2.2"
                 }
@@ -4552,7 +4552,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-404333e3-8229-4897-b954-3f59adab56f8",
                   "contentVersion": "3.2.2"
                 }
@@ -4573,7 +4573,7 @@
         "version": "3.2.2",
         "contentProvenance": {
           "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-          "packageVersion": "3.3.1",
+          "packageVersion": "3.3.2",
           "contentId": "xdr-404333e3-8229-4897-b954-3f59adab56f8",
           "contentVersion": "3.2.2",
           "requiredWorkloads": [
@@ -4679,14 +4679,14 @@
                 "status": "disabled",
                 "id": "[if(true(), 'xdr-281f90e2-af75-4cf0-83a7-d442349620b4', 'xdr-281f90e2-af75-4cf0-83a7-d442349620b4')]",
                 "queryCondition": {
-                  "queryText": "// Markers, each held to the position it appears in, so product names and ordinary words do not fire:\n// artex-<intent number> (Microsoft), art18- comment prefix, C:\\ProgramData\\artx5v\\, artx or artex as a parameter value (CrowdStrike).\nlet markerRx = @\"(?i)(\\bartex-\\d\u007b2,6\u007d\\b|\\bart18-|\\\\programdata\\\\artx5v\\\\|(\\s--?[a-z][\\w-]\u007b0,30\u007d[ =:]|\\s/[a-z][\\w-]\u007b0,30\u007d:)\\s*['\"\"]?arte?x\\b)\";\nDeviceProcessEvents\n| where Timestamp > ago(1h)\n| where ProcessCommandLine matches regex markerRx or FolderPath matches regex markerRx\n    or ProcessCommandLine has_any (\"NEMESIIS-RCE\", \"NEMESIIS-END\")\n| extend Marker = case(\n    ProcessCommandLine has_any (\"NEMESIIS-RCE\", \"NEMESIIS-END\"), \"NEMESIIS\",\n    ProcessCommandLine matches regex @\"(?i)\\bartex-\\d\u007b2,6\u007d\\b\", extract(@\"(?i)\\b(artex-\\d\u007b2,6\u007d)\\b\", 1, ProcessCommandLine),\n    ProcessCommandLine matches regex @\"(?i)\\bart18-\", \"art18-\",\n    FolderPath matches regex @\"(?i)\\\\programdata\\\\artx5v\\\\\" or ProcessCommandLine matches regex @\"(?i)\\\\programdata\\\\artx5v\\\\\", \"artx5v\",\n    \"ARTEX parameter\")\n| project Timestamp, DeviceId, DeviceName, AccountName, AccountDomain, FileName, FolderPath, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine, Marker, ReportId"
+                  "queryText": "// Markers, each held to the position it appears in, so product names and ordinary words do not fire:\n// artex-<intent number> (Microsoft), art18- comment prefix, C:\\ProgramData\\artx5v\\, artx or artex as a parameter value (CrowdStrike);\n// NEMESIIS-RCE and NEMESIIS-END (CrowdStrike), NEMESIIS-R, NEMESIIS-EXEC and NEMESIIS-FILE (Infrawatch, December 11, 2026).\nlet markerRx = @\"(?i)(\\bartex-\\d\u007b2,6\u007d\\b|\\bart18-|\\\\programdata\\\\artx5v\\\\|(\\s--?[a-z][\\w-]\u007b0,30\u007d[ =:]|\\s/[a-z][\\w-]\u007b0,30\u007d:)\\s*['\"\"]?arte?x\\b)\";\nlet nemesiisMarkers = dynamic([\"NEMESIIS-RCE\", \"NEMESIIS-END\", \"NEMESIIS-R\", \"NEMESIIS-EXEC\", \"NEMESIIS-FILE\"]);\nDeviceProcessEvents\n| where Timestamp > ago(1h)\n| where ProcessCommandLine matches regex markerRx or FolderPath matches regex markerRx\n    or ProcessCommandLine has_any (nemesiisMarkers)\n| extend Marker = case(\n    ProcessCommandLine has_any (nemesiisMarkers), \"NEMESIIS\",\n    ProcessCommandLine matches regex @\"(?i)\\bartex-\\d\u007b2,6\u007d\\b\", extract(@\"(?i)\\b(artex-\\d\u007b2,6\u007d)\\b\", 1, ProcessCommandLine),\n    ProcessCommandLine matches regex @\"(?i)\\bart18-\", \"art18-\",\n    FolderPath matches regex @\"(?i)\\\\programdata\\\\artx5v\\\\\" or ProcessCommandLine matches regex @\"(?i)\\\\programdata\\\\artx5v\\\\\", \"artx5v\",\n    \"ARTEX parameter\")\n| project Timestamp, DeviceId, DeviceName, AccountName, AccountDomain, FileName, FolderPath, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine, Marker, ReportId"
                 },
                 "schedule": {
                   "frequency": "PT1H"
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-281f90e2-af75-4cf0-83a7-d442349620b4",
                   "contentVersion": "3.2.3"
                 }
@@ -4772,14 +4772,14 @@
                 "status": "disabled",
                 "id": "[if(true(), 'xdr-281f90e2-af75-4cf0-83a7-d442349620b4', 'xdr-281f90e2-af75-4cf0-83a7-d442349620b4')]",
                 "queryCondition": {
-                  "queryText": "// Markers, each held to the position it appears in, so product names and ordinary words do not fire:\n// artex-<intent number> (Microsoft), art18- comment prefix, C:\\ProgramData\\artx5v\\, artx or artex as a parameter value (CrowdStrike).\nlet markerRx = @\"(?i)(\\bartex-\\d\u007b2,6\u007d\\b|\\bart18-|\\\\programdata\\\\artx5v\\\\|(\\s--?[a-z][\\w-]\u007b0,30\u007d[ =:]|\\s/[a-z][\\w-]\u007b0,30\u007d:)\\s*['\"\"]?arte?x\\b)\";\nDeviceProcessEvents\n| where Timestamp > ago(1h)\n| where ProcessCommandLine matches regex markerRx or FolderPath matches regex markerRx\n    or ProcessCommandLine has_any (\"NEMESIIS-RCE\", \"NEMESIIS-END\")\n| extend Marker = case(\n    ProcessCommandLine has_any (\"NEMESIIS-RCE\", \"NEMESIIS-END\"), \"NEMESIIS\",\n    ProcessCommandLine matches regex @\"(?i)\\bartex-\\d\u007b2,6\u007d\\b\", extract(@\"(?i)\\b(artex-\\d\u007b2,6\u007d)\\b\", 1, ProcessCommandLine),\n    ProcessCommandLine matches regex @\"(?i)\\bart18-\", \"art18-\",\n    FolderPath matches regex @\"(?i)\\\\programdata\\\\artx5v\\\\\" or ProcessCommandLine matches regex @\"(?i)\\\\programdata\\\\artx5v\\\\\", \"artx5v\",\n    \"ARTEX parameter\")\n| project Timestamp, DeviceId, DeviceName, AccountName, AccountDomain, FileName, FolderPath, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine, Marker, ReportId"
+                  "queryText": "// Markers, each held to the position it appears in, so product names and ordinary words do not fire:\n// artex-<intent number> (Microsoft), art18- comment prefix, C:\\ProgramData\\artx5v\\, artx or artex as a parameter value (CrowdStrike);\n// NEMESIIS-RCE and NEMESIIS-END (CrowdStrike), NEMESIIS-R, NEMESIIS-EXEC and NEMESIIS-FILE (Infrawatch, December 11, 2026).\nlet markerRx = @\"(?i)(\\bartex-\\d\u007b2,6\u007d\\b|\\bart18-|\\\\programdata\\\\artx5v\\\\|(\\s--?[a-z][\\w-]\u007b0,30\u007d[ =:]|\\s/[a-z][\\w-]\u007b0,30\u007d:)\\s*['\"\"]?arte?x\\b)\";\nlet nemesiisMarkers = dynamic([\"NEMESIIS-RCE\", \"NEMESIIS-END\", \"NEMESIIS-R\", \"NEMESIIS-EXEC\", \"NEMESIIS-FILE\"]);\nDeviceProcessEvents\n| where Timestamp > ago(1h)\n| where ProcessCommandLine matches regex markerRx or FolderPath matches regex markerRx\n    or ProcessCommandLine has_any (nemesiisMarkers)\n| extend Marker = case(\n    ProcessCommandLine has_any (nemesiisMarkers), \"NEMESIIS\",\n    ProcessCommandLine matches regex @\"(?i)\\bartex-\\d\u007b2,6\u007d\\b\", extract(@\"(?i)\\b(artex-\\d\u007b2,6\u007d)\\b\", 1, ProcessCommandLine),\n    ProcessCommandLine matches regex @\"(?i)\\bart18-\", \"art18-\",\n    FolderPath matches regex @\"(?i)\\\\programdata\\\\artx5v\\\\\" or ProcessCommandLine matches regex @\"(?i)\\\\programdata\\\\artx5v\\\\\", \"artx5v\",\n    \"ARTEX parameter\")\n| project Timestamp, DeviceId, DeviceName, AccountName, AccountDomain, FileName, FolderPath, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine, Marker, ReportId"
                 },
                 "schedule": {
                   "frequency": "PT1H"
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-281f90e2-af75-4cf0-83a7-d442349620b4",
                   "contentVersion": "3.2.3"
                 }
@@ -4800,7 +4800,7 @@
         "version": "3.2.3",
         "contentProvenance": {
           "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-          "packageVersion": "3.3.1",
+          "packageVersion": "3.3.2",
           "contentId": "xdr-281f90e2-af75-4cf0-83a7-d442349620b4",
           "contentVersion": "3.2.3",
           "requiredWorkloads": [
@@ -4915,14 +4915,14 @@
                 "status": "disabled",
                 "id": "[if(true(), 'xdr-cc7c8e02-1fad-4e0c-88db-4ec3d6d91330', 'xdr-cc7c8e02-1fad-4e0c-88db-4ec3d6d91330')]",
                 "queryCondition": {
-                  "queryText": "let procs =\n    DeviceProcessEvents\n    | where Timestamp > ago(1h)\n    | where (FileName =~ \"schtasks.exe\" and ProcessCommandLine has \"WinWatchdog\")\n        or (FileName =~ \"msbuild.exe\" and ProcessCommandLine has @\"\\ProgramData\\DeviceHealth_\")\n        or (FolderPath =~ @\"C:\\ProgramData\\winsvc.exe\")\n    | extend Artifact = case(ProcessCommandLine has \"WinWatchdog\", \"WinWatchdog task\", FileName =~ \"msbuild.exe\", \"DeviceHealth MSBuild loader\", \"winsvc.exe in ProgramData\"),\n             Path = FolderPath;\nlet files =\n    DeviceFileEvents\n    | where Timestamp > ago(1h)\n    | where ActionType in (\"FileCreated\", \"FileRenamed\", \"FileModified\")\n    | where FolderPath =~ @\"C:\\ProgramData\\winsvc.exe\"\n        or (FileName =~ \"winmm.dll\" and FolderPath has @\"\\Windows\\Temp\\\")\n        or (FileName matches regex @\"(?i)^_vti_[0-9a-f]\u007b6\u007d\\.aspx$\")\n        or FolderPath has @\"\\ProgramData\\DeviceHealth_\"\n    | extend Artifact = case(FileName =~ \"winmm.dll\", \"WINMM.dll in Windows\\\\Temp\", FileName startswith \"_vti_\", \"_vti_ web shell\", FolderPath has \"DeviceHealth_\", \"DeviceHealth staging folder\", \"winsvc.exe in ProgramData\"),\n             Path = FolderPath, ProcessCommandLine = InitiatingProcessCommandLine, AccountName = InitiatingProcessAccountName, AccountDomain = InitiatingProcessAccountDomain;\nunion procs, files\n| summarize FirstSeen = min(Timestamp), LastSeen = max(Timestamp), Artifacts = make_set(Artifact, 10), Paths = make_set(Path, 20), ProcessCommandLine = take_any(ProcessCommandLine)\n    by DeviceId, DeviceName, AccountName, AccountDomain\n| extend timestamp = LastSeen, ArtifactList = strcat_array(Artifacts, \", \")"
+                  "queryText": "// Infrawatch (December 11, 2026), ARTEX operator: loader d.exe, runner mrsx.exe, test program tdrv2.exe, public PrintSpoofer64\n// served as ps64.exe and svc64.exe; web shells g<10 hex>.aspx and *.q7x; logs in %TEMP%. File hashes are from its Appendix A.\nlet artexHashes = dynamic([\"32265dba6092b3a07215cf747b4b74b5102c71121dbc517b536d1c8a2dc6e067\", \"1db82169abee385db44f332d5307ddc63a2f00dcc7cd6faeedfc9165daa0e93e\",\n    \"2aaa6cc9984ccb8c67847a985a37d8f76ddb5d77591fe21e94350296bac10519\", \"5291c6505d50e3d5797084929f250adddcc36f926bbe1bcf56af46c3bdae513c\",\n    \"ff8e50436785427fef9aff7c348a7293cbc820a13714d901e057bd7398b555af\", \"8524fbc0d73e711e69d60c64f1f1b7bef35c986705880643dd4d5e17779e586d\"]);\nlet artexLogRx = @\"(?i)^(t?drv\\d\u007b4\u007d\\.log|mrsx\\d\u007b4\u007d\\.logs|mrsx\\.log|sysout4400\\.txt)$\";\nlet procs =\n    DeviceProcessEvents\n    | where Timestamp > ago(1h)\n    | where (FileName =~ \"schtasks.exe\" and ProcessCommandLine has \"WinWatchdog\")\n        or (FileName =~ \"msbuild.exe\" and ProcessCommandLine has @\"\\ProgramData\\DeviceHealth_\")\n        or (FolderPath =~ @\"C:\\ProgramData\\winsvc.exe\")\n        or SHA256 in (artexHashes)\n        or FileName in~ (\"mrsx.exe\", \"tdrv2.exe\", \"ps64.exe\", \"svc64.exe\")\n        or (FileName =~ \"d.exe\" and InitiatingProcessFileName =~ \"w3wp.exe\")\n    | extend Artifact = case(ProcessCommandLine has \"WinWatchdog\", \"WinWatchdog task\", FileName =~ \"msbuild.exe\", \"DeviceHealth MSBuild loader\",\n                             SHA256 in (artexHashes), strcat(\"ARTEX tool by hash: \", FileName), FileName in~ (\"mrsx.exe\", \"tdrv2.exe\", \"ps64.exe\", \"svc64.exe\", \"d.exe\"), strcat(\"ARTEX tool name: \", FileName),\n                             \"winsvc.exe in ProgramData\"),\n             Path = FolderPath;\nlet files =\n    DeviceFileEvents\n    | where Timestamp > ago(1h)\n    | where ActionType in (\"FileCreated\", \"FileRenamed\", \"FileModified\")\n    | where FolderPath =~ @\"C:\\ProgramData\\winsvc.exe\"\n        or (FileName =~ \"winmm.dll\" and FolderPath has @\"\\Windows\\Temp\\\")\n        or (FileName matches regex @\"(?i)^_vti_[0-9a-f]\u007b6\u007d\\.aspx$\")\n        or FolderPath has @\"\\ProgramData\\DeviceHealth_\"\n        or FileName matches regex @\"(?i)^g[0-9a-f]\u007b10\u007d\\.aspx$\"\n        or FileName endswith \".q7x\"\n        or (FolderPath has @\"\\Temp\\\" and FileName matches regex artexLogRx)\n        or SHA256 in (artexHashes)\n    | extend Artifact = case(FileName =~ \"winmm.dll\", \"WINMM.dll in Windows\\\\Temp\", FileName startswith \"_vti_\", \"_vti_ web shell\", FolderPath has \"DeviceHealth_\", \"DeviceHealth staging folder\",\n                             FileName matches regex @\"(?i)^g[0-9a-f]\u007b10\u007d\\.aspx$\" or FileName endswith \".q7x\", \"ARTEX web shell\", FileName matches regex artexLogRx, \"ARTEX log in Temp\",\n                             SHA256 in (artexHashes), strcat(\"ARTEX tool by hash: \", FileName), \"winsvc.exe in ProgramData\"),\n             Path = FolderPath, ProcessCommandLine = InitiatingProcessCommandLine, AccountName = InitiatingProcessAccountName, AccountDomain = InitiatingProcessAccountDomain;\nunion procs, files\n| summarize FirstSeen = min(Timestamp), LastSeen = max(Timestamp), Artifacts = make_set(Artifact, 10), Paths = make_set(Path, 20), ProcessCommandLine = take_any(ProcessCommandLine)\n    by DeviceId, DeviceName, AccountName, AccountDomain\n| extend timestamp = LastSeen, ArtifactList = strcat_array(Artifacts, \", \")"
                 },
                 "schedule": {
                   "frequency": "PT1H"
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-cc7c8e02-1fad-4e0c-88db-4ec3d6d91330",
                   "contentVersion": "3.2.3"
                 }
@@ -5024,14 +5024,14 @@
                 "status": "disabled",
                 "id": "[if(true(), 'xdr-cc7c8e02-1fad-4e0c-88db-4ec3d6d91330', 'xdr-cc7c8e02-1fad-4e0c-88db-4ec3d6d91330')]",
                 "queryCondition": {
-                  "queryText": "let procs =\n    DeviceProcessEvents\n    | where Timestamp > ago(1h)\n    | where (FileName =~ \"schtasks.exe\" and ProcessCommandLine has \"WinWatchdog\")\n        or (FileName =~ \"msbuild.exe\" and ProcessCommandLine has @\"\\ProgramData\\DeviceHealth_\")\n        or (FolderPath =~ @\"C:\\ProgramData\\winsvc.exe\")\n    | extend Artifact = case(ProcessCommandLine has \"WinWatchdog\", \"WinWatchdog task\", FileName =~ \"msbuild.exe\", \"DeviceHealth MSBuild loader\", \"winsvc.exe in ProgramData\"),\n             Path = FolderPath;\nlet files =\n    DeviceFileEvents\n    | where Timestamp > ago(1h)\n    | where ActionType in (\"FileCreated\", \"FileRenamed\", \"FileModified\")\n    | where FolderPath =~ @\"C:\\ProgramData\\winsvc.exe\"\n        or (FileName =~ \"winmm.dll\" and FolderPath has @\"\\Windows\\Temp\\\")\n        or (FileName matches regex @\"(?i)^_vti_[0-9a-f]\u007b6\u007d\\.aspx$\")\n        or FolderPath has @\"\\ProgramData\\DeviceHealth_\"\n    | extend Artifact = case(FileName =~ \"winmm.dll\", \"WINMM.dll in Windows\\\\Temp\", FileName startswith \"_vti_\", \"_vti_ web shell\", FolderPath has \"DeviceHealth_\", \"DeviceHealth staging folder\", \"winsvc.exe in ProgramData\"),\n             Path = FolderPath, ProcessCommandLine = InitiatingProcessCommandLine, AccountName = InitiatingProcessAccountName, AccountDomain = InitiatingProcessAccountDomain;\nunion procs, files\n| summarize FirstSeen = min(Timestamp), LastSeen = max(Timestamp), Artifacts = make_set(Artifact, 10), Paths = make_set(Path, 20), ProcessCommandLine = take_any(ProcessCommandLine)\n    by DeviceId, DeviceName, AccountName, AccountDomain\n| extend timestamp = LastSeen, ArtifactList = strcat_array(Artifacts, \", \")"
+                  "queryText": "// Infrawatch (December 11, 2026), ARTEX operator: loader d.exe, runner mrsx.exe, test program tdrv2.exe, public PrintSpoofer64\n// served as ps64.exe and svc64.exe; web shells g<10 hex>.aspx and *.q7x; logs in %TEMP%. File hashes are from its Appendix A.\nlet artexHashes = dynamic([\"32265dba6092b3a07215cf747b4b74b5102c71121dbc517b536d1c8a2dc6e067\", \"1db82169abee385db44f332d5307ddc63a2f00dcc7cd6faeedfc9165daa0e93e\",\n    \"2aaa6cc9984ccb8c67847a985a37d8f76ddb5d77591fe21e94350296bac10519\", \"5291c6505d50e3d5797084929f250adddcc36f926bbe1bcf56af46c3bdae513c\",\n    \"ff8e50436785427fef9aff7c348a7293cbc820a13714d901e057bd7398b555af\", \"8524fbc0d73e711e69d60c64f1f1b7bef35c986705880643dd4d5e17779e586d\"]);\nlet artexLogRx = @\"(?i)^(t?drv\\d\u007b4\u007d\\.log|mrsx\\d\u007b4\u007d\\.logs|mrsx\\.log|sysout4400\\.txt)$\";\nlet procs =\n    DeviceProcessEvents\n    | where Timestamp > ago(1h)\n    | where (FileName =~ \"schtasks.exe\" and ProcessCommandLine has \"WinWatchdog\")\n        or (FileName =~ \"msbuild.exe\" and ProcessCommandLine has @\"\\ProgramData\\DeviceHealth_\")\n        or (FolderPath =~ @\"C:\\ProgramData\\winsvc.exe\")\n        or SHA256 in (artexHashes)\n        or FileName in~ (\"mrsx.exe\", \"tdrv2.exe\", \"ps64.exe\", \"svc64.exe\")\n        or (FileName =~ \"d.exe\" and InitiatingProcessFileName =~ \"w3wp.exe\")\n    | extend Artifact = case(ProcessCommandLine has \"WinWatchdog\", \"WinWatchdog task\", FileName =~ \"msbuild.exe\", \"DeviceHealth MSBuild loader\",\n                             SHA256 in (artexHashes), strcat(\"ARTEX tool by hash: \", FileName), FileName in~ (\"mrsx.exe\", \"tdrv2.exe\", \"ps64.exe\", \"svc64.exe\", \"d.exe\"), strcat(\"ARTEX tool name: \", FileName),\n                             \"winsvc.exe in ProgramData\"),\n             Path = FolderPath;\nlet files =\n    DeviceFileEvents\n    | where Timestamp > ago(1h)\n    | where ActionType in (\"FileCreated\", \"FileRenamed\", \"FileModified\")\n    | where FolderPath =~ @\"C:\\ProgramData\\winsvc.exe\"\n        or (FileName =~ \"winmm.dll\" and FolderPath has @\"\\Windows\\Temp\\\")\n        or (FileName matches regex @\"(?i)^_vti_[0-9a-f]\u007b6\u007d\\.aspx$\")\n        or FolderPath has @\"\\ProgramData\\DeviceHealth_\"\n        or FileName matches regex @\"(?i)^g[0-9a-f]\u007b10\u007d\\.aspx$\"\n        or FileName endswith \".q7x\"\n        or (FolderPath has @\"\\Temp\\\" and FileName matches regex artexLogRx)\n        or SHA256 in (artexHashes)\n    | extend Artifact = case(FileName =~ \"winmm.dll\", \"WINMM.dll in Windows\\\\Temp\", FileName startswith \"_vti_\", \"_vti_ web shell\", FolderPath has \"DeviceHealth_\", \"DeviceHealth staging folder\",\n                             FileName matches regex @\"(?i)^g[0-9a-f]\u007b10\u007d\\.aspx$\" or FileName endswith \".q7x\", \"ARTEX web shell\", FileName matches regex artexLogRx, \"ARTEX log in Temp\",\n                             SHA256 in (artexHashes), strcat(\"ARTEX tool by hash: \", FileName), \"winsvc.exe in ProgramData\"),\n             Path = FolderPath, ProcessCommandLine = InitiatingProcessCommandLine, AccountName = InitiatingProcessAccountName, AccountDomain = InitiatingProcessAccountDomain;\nunion procs, files\n| summarize FirstSeen = min(Timestamp), LastSeen = max(Timestamp), Artifacts = make_set(Artifact, 10), Paths = make_set(Path, 20), ProcessCommandLine = take_any(ProcessCommandLine)\n    by DeviceId, DeviceName, AccountName, AccountDomain\n| extend timestamp = LastSeen, ArtifactList = strcat_array(Artifacts, \", \")"
                 },
                 "schedule": {
                   "frequency": "PT1H"
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-cc7c8e02-1fad-4e0c-88db-4ec3d6d91330",
                   "contentVersion": "3.2.3"
                 }
@@ -5052,7 +5052,7 @@
         "version": "3.2.3",
         "contentProvenance": {
           "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-          "packageVersion": "3.3.1",
+          "packageVersion": "3.3.2",
           "contentId": "xdr-cc7c8e02-1fad-4e0c-88db-4ec3d6d91330",
           "contentVersion": "3.2.3",
           "requiredWorkloads": [
@@ -5163,7 +5163,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-140a9431-76bd-4280-a642-bbe9ca63185e",
                   "contentVersion": "3.2.3"
                 }
@@ -5259,7 +5259,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-140a9431-76bd-4280-a642-bbe9ca63185e",
                   "contentVersion": "3.2.3"
                 }
@@ -5280,7 +5280,7 @@
         "version": "3.2.3",
         "contentProvenance": {
           "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-          "packageVersion": "3.3.1",
+          "packageVersion": "3.3.2",
           "contentId": "xdr-140a9431-76bd-4280-a642-bbe9ca63185e",
           "contentVersion": "3.2.3",
           "requiredWorkloads": [
@@ -5386,7 +5386,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-14b23d9f-1b3a-4123-87eb-28c178b7dd75",
                   "contentVersion": "3.2.2"
                 }
@@ -5479,7 +5479,7 @@
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-14b23d9f-1b3a-4123-87eb-28c178b7dd75",
                   "contentVersion": "3.2.2"
                 }
@@ -5500,7 +5500,7 @@
         "version": "3.2.2",
         "contentProvenance": {
           "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-          "packageVersion": "3.3.1",
+          "packageVersion": "3.3.2",
           "contentId": "xdr-14b23d9f-1b3a-4123-87eb-28c178b7dd75",
           "contentVersion": "3.2.2",
           "requiredWorkloads": [
@@ -5589,14 +5589,14 @@
                 "status": "disabled",
                 "id": "[if(true(), 'xdr-6707e8d6-b260-4436-882a-369c4a19d11a', 'xdr-6707e8d6-b260-4436-882a-369c4a19d11a')]",
                 "queryCondition": {
-                  "queryText": "let lookback = 1h;\nlet lineSep = unicode_codepoints_to_string(dynamic([8232]));\nlet rightQuote = unicode_codepoints_to_string(dynamic([8221]));\nlet leftQuote = unicode_codepoints_to_string(dynamic([8220]));\nlet fwQuote = unicode_codepoints_to_string(dynamic([65282]));\nlet paraSep = unicode_codepoints_to_string(dynamic([8233]));\nlet nel = unicode_codepoints_to_string(dynamic([133]));\nW3CIISLog\n| where TimeGenerated > ago(lookback)\n| extend Uri = strcat(csUriStem, \"?\", csUriQuery)\n// The ASP.NET cookieless-session token, (X(...)) or (S(...)), is legitimate on its own; the exploit adds the\n// compiler breakout after it. Match the breakout in its encoded, decoded and IIS-logged (non-ASCII as \"?\") forms.\n| where Uri matches regex @\"\\((X|S|A|F)\\([^)]\u007b0,64\u007d\\)\\)\"\n// Encoded quotes and VB line terminators: UTF-8 percent forms and %u forms (curly and full-width quotes, U+2028, U+2029, NEL, CR, LF).\n| where Uri matches regex @\"(?i)%(E2%80%A[89]|C2%85|E2%80%9[CD]|EF%BC%82|0A|0D)|%u(2028|2029|0085|201C|201D|FF02)\"\n    or Uri has_any (\"End%20Sub\", \"End+Sub\", \"End Sub\", \"Sub%20New\", \"Sub+New\", \"Sub New\", \"HttpContext\", \"WinSxS\", \"NEMESIIS\")\n    or Uri has lineSep or Uri has paraSep or Uri has nel or Uri has rightQuote or Uri has leftQuote or Uri has fwQuote\n    or Uri matches regex @'[\\x\u007b201C\u007d\\x\u007b201D\u007d\\x\u007bFF02\u007d?\"],1\\)'\n| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Requests = count(), Statuses = make_set(scStatus, 10),\n    SampleUri = take_any(substring(Uri, 0, 400)), Sites = make_set(sSiteName, 10)\n    by Computer, cIP\n| extend timestamp = LastSeen"
+                  "queryText": "let lookback = 1h;\nlet lineSep = unicode_codepoints_to_string(dynamic([8232]));\nlet rightQuote = unicode_codepoints_to_string(dynamic([8221]));\nlet leftQuote = unicode_codepoints_to_string(dynamic([8220]));\nlet fwQuote = unicode_codepoints_to_string(dynamic([65282]));\nlet paraSep = unicode_codepoints_to_string(dynamic([8233]));\nlet nel = unicode_codepoints_to_string(dynamic([133]));\n// Infrawatch (December 11, 2026), ARTEX operator: the exploit harness sends User-Agent \"nemesiis-cve-2026-142748-poc\";\n// the scripts that call its web shells send exactly \"Mozilla/5.0 (Windows NT 10.0; Win64; x64)\" with nothing after it\n// (IIS logs spaces as \"+\"); the shells are named g<10 hex>.aspx or *.q7x.\nlet bareUA = dynamic([\"Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)\", \"Mozilla/5.0 (Windows NT 10.0; Win64; x64)\"]);\nW3CIISLog\n| where TimeGenerated > ago(lookback)\n| extend Uri = strcat(csUriStem, \"?\", csUriQuery)\n// The ASP.NET cookieless-session token, (X(...)) or (S(...)), is legitimate on its own; the exploit adds the\n// compiler breakout after it. Match the breakout in its encoded, decoded and IIS-logged (non-ASCII as \"?\") forms.\n| extend Breakout = Uri matches regex @\"\\((X|S|A|F)\\([^)]\u007b0,64\u007d\\)\\)\"\n    and (Uri matches regex @\"(?i)%(E2%80%A[89]|C2%85|E2%80%9[CD]|EF%BC%82|0A|0D)|%u(2028|2029|0085|201C|201D|FF02)\"\n      or Uri has_any (\"End%20Sub\", \"End+Sub\", \"End Sub\", \"Sub%20New\", \"Sub+New\", \"Sub New\", \"HttpContext\", \"WinSxS\", \"NEMESIIS\")\n      or Uri has lineSep or Uri has paraSep or Uri has nel or Uri has rightQuote or Uri has leftQuote or Uri has fwQuote\n      or Uri matches regex @'[\\x\u007b201C\u007d\\x\u007b201D\u007d\\x\u007bFF02\u007d?\"],1\\)')\n| extend Harness = csUserAgent =~ \"nemesiis-cve-2026-142748-poc\",\n    Shell = csUriStem matches regex @\"(?i)/g[0-9a-f]\u007b10\u007d\\.aspx$\" or csUriStem matches regex @\"(?i)\\.q7x$\",\n    ShellCaller = csUserAgent in (bareUA) and csUriStem matches regex @\"(?i)\\.(aspx|ashx|q7x)$\"\n| where Breakout or Harness or Shell or ShellCaller\n| extend Signal = case(Breakout, \"exploit request\", Harness, \"ARTEX exploit harness user agent\", Shell, \"request to an ARTEX-shaped web shell\", \"ARTEX web-shell caller user agent\")\n| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Requests = count(), Statuses = make_set(scStatus, 10),\n    SampleUri = take_any(substring(Uri, 0, 400)), Sites = make_set(sSiteName, 10), Signals = make_set(Signal, 4)\n    by Computer, cIP\n| extend timestamp = LastSeen, SignalList = strcat_array(Signals, \", \")"
                 },
                 "schedule": {
                   "frequency": "PT1H"
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-6707e8d6-b260-4436-882a-369c4a19d11a",
                   "contentVersion": "3.3.1"
                 }
@@ -5672,14 +5672,14 @@
                 "status": "disabled",
                 "id": "[if(true(), 'xdr-6707e8d6-b260-4436-882a-369c4a19d11a', 'xdr-6707e8d6-b260-4436-882a-369c4a19d11a')]",
                 "queryCondition": {
-                  "queryText": "let lookback = 1h;\nlet lineSep = unicode_codepoints_to_string(dynamic([8232]));\nlet rightQuote = unicode_codepoints_to_string(dynamic([8221]));\nlet leftQuote = unicode_codepoints_to_string(dynamic([8220]));\nlet fwQuote = unicode_codepoints_to_string(dynamic([65282]));\nlet paraSep = unicode_codepoints_to_string(dynamic([8233]));\nlet nel = unicode_codepoints_to_string(dynamic([133]));\nW3CIISLog\n| where TimeGenerated > ago(lookback)\n| extend Uri = strcat(csUriStem, \"?\", csUriQuery)\n// The ASP.NET cookieless-session token, (X(...)) or (S(...)), is legitimate on its own; the exploit adds the\n// compiler breakout after it. Match the breakout in its encoded, decoded and IIS-logged (non-ASCII as \"?\") forms.\n| where Uri matches regex @\"\\((X|S|A|F)\\([^)]\u007b0,64\u007d\\)\\)\"\n// Encoded quotes and VB line terminators: UTF-8 percent forms and %u forms (curly and full-width quotes, U+2028, U+2029, NEL, CR, LF).\n| where Uri matches regex @\"(?i)%(E2%80%A[89]|C2%85|E2%80%9[CD]|EF%BC%82|0A|0D)|%u(2028|2029|0085|201C|201D|FF02)\"\n    or Uri has_any (\"End%20Sub\", \"End+Sub\", \"End Sub\", \"Sub%20New\", \"Sub+New\", \"Sub New\", \"HttpContext\", \"WinSxS\", \"NEMESIIS\")\n    or Uri has lineSep or Uri has paraSep or Uri has nel or Uri has rightQuote or Uri has leftQuote or Uri has fwQuote\n    or Uri matches regex @'[\\x\u007b201C\u007d\\x\u007b201D\u007d\\x\u007bFF02\u007d?\"],1\\)'\n| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Requests = count(), Statuses = make_set(scStatus, 10),\n    SampleUri = take_any(substring(Uri, 0, 400)), Sites = make_set(sSiteName, 10)\n    by Computer, cIP\n| extend timestamp = LastSeen"
+                  "queryText": "let lookback = 1h;\nlet lineSep = unicode_codepoints_to_string(dynamic([8232]));\nlet rightQuote = unicode_codepoints_to_string(dynamic([8221]));\nlet leftQuote = unicode_codepoints_to_string(dynamic([8220]));\nlet fwQuote = unicode_codepoints_to_string(dynamic([65282]));\nlet paraSep = unicode_codepoints_to_string(dynamic([8233]));\nlet nel = unicode_codepoints_to_string(dynamic([133]));\n// Infrawatch (December 11, 2026), ARTEX operator: the exploit harness sends User-Agent \"nemesiis-cve-2026-142748-poc\";\n// the scripts that call its web shells send exactly \"Mozilla/5.0 (Windows NT 10.0; Win64; x64)\" with nothing after it\n// (IIS logs spaces as \"+\"); the shells are named g<10 hex>.aspx or *.q7x.\nlet bareUA = dynamic([\"Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)\", \"Mozilla/5.0 (Windows NT 10.0; Win64; x64)\"]);\nW3CIISLog\n| where TimeGenerated > ago(lookback)\n| extend Uri = strcat(csUriStem, \"?\", csUriQuery)\n// The ASP.NET cookieless-session token, (X(...)) or (S(...)), is legitimate on its own; the exploit adds the\n// compiler breakout after it. Match the breakout in its encoded, decoded and IIS-logged (non-ASCII as \"?\") forms.\n| extend Breakout = Uri matches regex @\"\\((X|S|A|F)\\([^)]\u007b0,64\u007d\\)\\)\"\n    and (Uri matches regex @\"(?i)%(E2%80%A[89]|C2%85|E2%80%9[CD]|EF%BC%82|0A|0D)|%u(2028|2029|0085|201C|201D|FF02)\"\n      or Uri has_any (\"End%20Sub\", \"End+Sub\", \"End Sub\", \"Sub%20New\", \"Sub+New\", \"Sub New\", \"HttpContext\", \"WinSxS\", \"NEMESIIS\")\n      or Uri has lineSep or Uri has paraSep or Uri has nel or Uri has rightQuote or Uri has leftQuote or Uri has fwQuote\n      or Uri matches regex @'[\\x\u007b201C\u007d\\x\u007b201D\u007d\\x\u007bFF02\u007d?\"],1\\)')\n| extend Harness = csUserAgent =~ \"nemesiis-cve-2026-142748-poc\",\n    Shell = csUriStem matches regex @\"(?i)/g[0-9a-f]\u007b10\u007d\\.aspx$\" or csUriStem matches regex @\"(?i)\\.q7x$\",\n    ShellCaller = csUserAgent in (bareUA) and csUriStem matches regex @\"(?i)\\.(aspx|ashx|q7x)$\"\n| where Breakout or Harness or Shell or ShellCaller\n| extend Signal = case(Breakout, \"exploit request\", Harness, \"ARTEX exploit harness user agent\", Shell, \"request to an ARTEX-shaped web shell\", \"ARTEX web-shell caller user agent\")\n| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Requests = count(), Statuses = make_set(scStatus, 10),\n    SampleUri = take_any(substring(Uri, 0, 400)), Sites = make_set(sSiteName, 10), Signals = make_set(Signal, 4)\n    by Computer, cIP\n| extend timestamp = LastSeen, SignalList = strcat_array(Signals, \", \")"
                 },
                 "schedule": {
                   "frequency": "PT1H"
                 },
                 "contentProvenance": {
                   "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-                  "packageVersion": "3.3.1",
+                  "packageVersion": "3.3.2",
                   "contentId": "xdr-6707e8d6-b260-4436-882a-369c4a19d11a",
                   "contentVersion": "3.3.1"
                 }
@@ -5700,7 +5700,7 @@
         "version": "3.3.1",
         "contentProvenance": {
           "packageId": "[if(true(), 'dugganusa.azure-sentinel-solution-dugganusa', 'dugganusa.azure-sentinel-solution-dugganusa')]",
-          "packageVersion": "3.3.1",
+          "packageVersion": "3.3.2",
           "contentId": "xdr-6707e8d6-b260-4436-882a-369c4a19d11a",
           "contentVersion": "3.3.1",
           "requiredWorkloads": [

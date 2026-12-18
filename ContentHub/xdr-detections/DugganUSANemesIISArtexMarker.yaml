@@ -22,8 +22,8 @@ contentProvenance:
     kind: AnalyticsRule
     id: 281f90e2-af75-4cf0-83a7-d442349620b4
     path: Analytic Rules/DugganUSANemesIISArtexMarker.yaml
-    version: 1.1.0
-    querySha256: c911dbedc35572f2f605f45f01cd55cadb15a1f28ca53d39e4c0f73cf065cc8d
+    version: 1.2.0
+    querySha256: 624df8b8cbe797c5074e7fe2e31c494e5c416695bb46cc1630c95fd982032544
     schedule:
       queryFrequency: 1h
       queryPeriod: 1h
@@ -54,8 +54,8 @@ contentProvenance:
     - T1059
     - T1190
     reviewScope:
-      sourceDocumentSha256: f41e21ace2c0d3ab2d89f7fe6499278d5cf5c6b7770977d742691eb59df7968d
-      targetQuerySha256: e55f29ee98f798eacf80d4f8cc73e99eb4e281cc8f7bd9cb6eba0b70b77cb8d9
+      sourceDocumentSha256: 8492f29a02b3097531947a43a07e3b525ab8ff4b699bbec8ff240e58605d891e
+      targetQuerySha256: 5feef9fe47f61246f4c88c16f94c9d723855a21302ede652aa0032a1a1a4bb0f
     eventTimeWindow:
       status: default-native-lookback
       appliedDefault: hourly-1h-to-native-4h-lookback
@@ -74,8 +74,8 @@ contentProvenance:
         not the execution frequency; original Sentinel queryPeriod was 1h (3600s).
       aggregationDifference: No summarize/make-series aggregation detected in query; native 4-hour XDR lookback relies on
         Defender XDR alert deduplication across hourly runs.
-      sourceDocumentSha256: f41e21ace2c0d3ab2d89f7fe6499278d5cf5c6b7770977d742691eb59df7968d
-      targetQuerySha256: e55f29ee98f798eacf80d4f8cc73e99eb4e281cc8f7bd9cb6eba0b70b77cb8d9
+      sourceDocumentSha256: 8492f29a02b3097531947a43a07e3b525ab8ff4b699bbec8ff240e58605d891e
+      targetQuerySha256: 5feef9fe47f61246f4c88c16f94c9d723855a21302ede652aa0032a1a1a4bb0f
     supplementalEntityDetails:
     - entityType: Process
       entityIndex: 3
@@ -91,14 +91,16 @@ properties:
   queryCondition:
     queryText: |-
       // Markers, each held to the position it appears in, so product names and ordinary words do not fire:
-      // artex-<intent number> (Microsoft), art18- comment prefix, C:\ProgramData\artx5v\, artx or artex as a parameter value (CrowdStrike).
+      // artex-<intent number> (Microsoft), art18- comment prefix, C:\ProgramData\artx5v\, artx or artex as a parameter value (CrowdStrike);
+      // NEMESIIS-RCE and NEMESIIS-END (CrowdStrike), NEMESIIS-R, NEMESIIS-EXEC and NEMESIIS-FILE (Infrawatch, December 11, 2026).
       let markerRx = @"(?i)(\bartex-\d{2,6}\b|\bart18-|\\programdata\\artx5v\\|(\s--?[a-z][\w-]{0,30}[ =:]|\s/[a-z][\w-]{0,30}:)\s*['""]?arte?x\b)";
+      let nemesiisMarkers = dynamic(["NEMESIIS-RCE", "NEMESIIS-END", "NEMESIIS-R", "NEMESIIS-EXEC", "NEMESIIS-FILE"]);
       DeviceProcessEvents
       | where Timestamp > ago(1h)
       | where ProcessCommandLine matches regex markerRx or FolderPath matches regex markerRx
-          or ProcessCommandLine has_any ("NEMESIIS-RCE", "NEMESIIS-END")
+          or ProcessCommandLine has_any (nemesiisMarkers)
       | extend Marker = case(
-          ProcessCommandLine has_any ("NEMESIIS-RCE", "NEMESIIS-END"), "NEMESIIS",
+          ProcessCommandLine has_any (nemesiisMarkers), "NEMESIIS",
           ProcessCommandLine matches regex @"(?i)\bartex-\d{2,6}\b", extract(@"(?i)\b(artex-\d{2,6})\b", 1, ProcessCommandLine),
           ProcessCommandLine matches regex @"(?i)\bart18-", "art18-",
           FolderPath matches regex @"(?i)\\programdata\\artx5v\\" or ProcessCommandLine matches regex @"(?i)\\programdata\\artx5v\\", "artx5v",

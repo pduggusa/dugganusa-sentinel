@@ -22,8 +22,8 @@ contentProvenance:
     kind: AnalyticsRule
     id: 6707e8d6-b260-4436-882a-369c4a19d11a
     path: Analytic Rules/DugganUSANemesIISRequestShape.yaml
-    version: 1.1.0
-    querySha256: bafa1e25d9cacc335085949435a5dc143789d5249e0863871b3912c5828f975e
+    version: 1.2.0
+    querySha256: afcd386df8deed2c87ae05a5142645170fe7581f130efa935b9cce5b221f60e6
     schedule:
       queryFrequency: 1h
       queryPeriod: 1h
@@ -49,8 +49,8 @@ contentProvenance:
     originalTechniques:
     - T1190
     reviewScope:
-      sourceDocumentSha256: 4a82b6d9c8f55033f41590fdb85fd0795284845f24d225f5c77da201c0ed7eec
-      targetQuerySha256: 0b4ac846a783085337d29dffab95a51ae79998b564512ab06b85db00e7db2671
+      sourceDocumentSha256: dbadd8b8ebc2e7ddd2e152918fbca8f17d02dffa7958c916f181b0c278b81afb
+      targetQuerySha256: 1623ad61e4bf5c4509e3e4b8f319296213c515c506effd92c7492901fab0509f
     eventTimeWindow:
       status: default-native-lookback
       appliedDefault: hourly-1h-to-native-4h-lookback
@@ -70,8 +70,8 @@ contentProvenance:
       aggregationDifference: Query contains summarize/make-series aggregation; evaluating over the native 4-hour XDR lookback
         window without an injected 1h event-time filter may aggregate up to 4 hours of events per hourly run instead of 1
         hour.
-      sourceDocumentSha256: 4a82b6d9c8f55033f41590fdb85fd0795284845f24d225f5c77da201c0ed7eec
-      targetQuerySha256: 0b4ac846a783085337d29dffab95a51ae79998b564512ab06b85db00e7db2671
+      sourceDocumentSha256: dbadd8b8ebc2e7ddd2e152918fbca8f17d02dffa7958c916f181b0c278b81afb
+      targetQuerySha256: 1623ad61e4bf5c4509e3e4b8f319296213c515c506effd92c7492901fab0509f
 properties:
   id: xdr-6707e8d6-b260-4436-882a-369c4a19d11a
   displayName: DugganUSA - NemesIIS exploit request shape in IIS logs
@@ -85,21 +85,29 @@ properties:
       let fwQuote = unicode_codepoints_to_string(dynamic([65282]));
       let paraSep = unicode_codepoints_to_string(dynamic([8233]));
       let nel = unicode_codepoints_to_string(dynamic([133]));
+      // Infrawatch (December 11, 2026), ARTEX operator: the exploit harness sends User-Agent "nemesiis-cve-2026-142748-poc";
+      // the scripts that call its web shells send exactly "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" with nothing after it
+      // (IIS logs spaces as "+"); the shells are named g<10 hex>.aspx or *.q7x.
+      let bareUA = dynamic(["Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"]);
       W3CIISLog
       | where TimeGenerated > ago(lookback)
       | extend Uri = strcat(csUriStem, "?", csUriQuery)
       // The ASP.NET cookieless-session token, (X(...)) or (S(...)), is legitimate on its own; the exploit adds the
       // compiler breakout after it. Match the breakout in its encoded, decoded and IIS-logged (non-ASCII as "?") forms.
-      | where Uri matches regex @"\((X|S|A|F)\([^)]{0,64}\)\)"
-      // Encoded quotes and VB line terminators: UTF-8 percent forms and %u forms (curly and full-width quotes, U+2028, U+2029, NEL, CR, LF).
-      | where Uri matches regex @"(?i)%(E2%80%A[89]|C2%85|E2%80%9[CD]|EF%BC%82|0A|0D)|%u(2028|2029|0085|201C|201D|FF02)"
-          or Uri has_any ("End%20Sub", "End+Sub", "End Sub", "Sub%20New", "Sub+New", "Sub New", "HttpContext", "WinSxS", "NEMESIIS")
-          or Uri has lineSep or Uri has paraSep or Uri has nel or Uri has rightQuote or Uri has leftQuote or Uri has fwQuote
-          or Uri matches regex @'[\x{201C}\x{201D}\x{FF02}?"],1\)'
+      | extend Breakout = Uri matches regex @"\((X|S|A|F)\([^)]{0,64}\)\)"
+          and (Uri matches regex @"(?i)%(E2%80%A[89]|C2%85|E2%80%9[CD]|EF%BC%82|0A|0D)|%u(2028|2029|0085|201C|201D|FF02)"
+            or Uri has_any ("End%20Sub", "End+Sub", "End Sub", "Sub%20New", "Sub+New", "Sub New", "HttpContext", "WinSxS", "NEMESIIS")
+            or Uri has lineSep or Uri has paraSep or Uri has nel or Uri has rightQuote or Uri has leftQuote or Uri has fwQuote
+            or Uri matches regex @'[\x{201C}\x{201D}\x{FF02}?"],1\)')
+      | extend Harness = csUserAgent =~ "nemesiis-cve-2026-142748-poc",
+          Shell = csUriStem matches regex @"(?i)/g[0-9a-f]{10}\.aspx$" or csUriStem matches regex @"(?i)\.q7x$",
+          ShellCaller = csUserAgent in (bareUA) and csUriStem matches regex @"(?i)\.(aspx|ashx|q7x)$"
+      | where Breakout or Harness or Shell or ShellCaller
+      | extend Signal = case(Breakout, "exploit request", Harness, "ARTEX exploit harness user agent", Shell, "request to an ARTEX-shaped web shell", "ARTEX web-shell caller user agent")
       | summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Requests = count(), Statuses = make_set(scStatus, 10),
-          SampleUri = take_any(substring(Uri, 0, 400)), Sites = make_set(sSiteName, 10)
+          SampleUri = take_any(substring(Uri, 0, 400)), Sites = make_set(sSiteName, 10), Signals = make_set(Signal, 4)
           by Computer, cIP
-      | extend timestamp = LastSeen
+      | extend timestamp = LastSeen, SignalList = strcat_array(Signals, ", ")
   schedule:
     frequency: PT1H
   detectionAction:

@@ -24,13 +24,24 @@ relevantTechniques:
 - T1127
 - T1486
 query: |
+  // Infrawatch (December 11, 2026), ARTEX operator: loader d.exe, runner mrsx.exe, test program tdrv2.exe, public PrintSpoofer64
+  // served as ps64.exe and svc64.exe; web shells g<10 hex>.aspx and *.q7x; logs in %TEMP%. File hashes are from its Appendix A.
+  let artexHashes = dynamic(["32265dba6092b3a07215cf747b4b74b5102c71121dbc517b536d1c8a2dc6e067", "1db82169abee385db44f332d5307ddc63a2f00dcc7cd6faeedfc9165daa0e93e",
+      "2aaa6cc9984ccb8c67847a985a37d8f76ddb5d77591fe21e94350296bac10519", "5291c6505d50e3d5797084929f250adddcc36f926bbe1bcf56af46c3bdae513c",
+      "ff8e50436785427fef9aff7c348a7293cbc820a13714d901e057bd7398b555af", "8524fbc0d73e711e69d60c64f1f1b7bef35c986705880643dd4d5e17779e586d"]);
+  let artexLogRx = @"(?i)^(t?drv\d{4}\.log|mrsx\d{4}\.logs|mrsx\.log|sysout4400\.txt)$";
   let procs =
       DeviceProcessEvents
       | where Timestamp > ago(1h)
       | where (FileName =~ "schtasks.exe" and ProcessCommandLine has "WinWatchdog")
           or (FileName =~ "msbuild.exe" and ProcessCommandLine has @"\ProgramData\DeviceHealth_")
           or (FolderPath =~ @"C:\ProgramData\winsvc.exe")
-      | extend Artifact = case(ProcessCommandLine has "WinWatchdog", "WinWatchdog task", FileName =~ "msbuild.exe", "DeviceHealth MSBuild loader", "winsvc.exe in ProgramData"),
+          or SHA256 in (artexHashes)
+          or FileName in~ ("mrsx.exe", "tdrv2.exe", "ps64.exe", "svc64.exe")
+          or (FileName =~ "d.exe" and InitiatingProcessFileName =~ "w3wp.exe")
+      | extend Artifact = case(ProcessCommandLine has "WinWatchdog", "WinWatchdog task", FileName =~ "msbuild.exe", "DeviceHealth MSBuild loader",
+                               SHA256 in (artexHashes), strcat("ARTEX tool by hash: ", FileName), FileName in~ ("mrsx.exe", "tdrv2.exe", "ps64.exe", "svc64.exe", "d.exe"), strcat("ARTEX tool name: ", FileName),
+                               "winsvc.exe in ProgramData"),
                Path = FolderPath;
   let files =
       DeviceFileEvents
@@ -40,7 +51,13 @@ query: |
           or (FileName =~ "winmm.dll" and FolderPath has @"\Windows\Temp\")
           or (FileName matches regex @"(?i)^_vti_[0-9a-f]{6}\.aspx$")
           or FolderPath has @"\ProgramData\DeviceHealth_"
-      | extend Artifact = case(FileName =~ "winmm.dll", "WINMM.dll in Windows\\Temp", FileName startswith "_vti_", "_vti_ web shell", FolderPath has "DeviceHealth_", "DeviceHealth staging folder", "winsvc.exe in ProgramData"),
+          or FileName matches regex @"(?i)^g[0-9a-f]{10}\.aspx$"
+          or FileName endswith ".q7x"
+          or (FolderPath has @"\Temp\" and FileName matches regex artexLogRx)
+          or SHA256 in (artexHashes)
+      | extend Artifact = case(FileName =~ "winmm.dll", "WINMM.dll in Windows\\Temp", FileName startswith "_vti_", "_vti_ web shell", FolderPath has "DeviceHealth_", "DeviceHealth staging folder",
+                               FileName matches regex @"(?i)^g[0-9a-f]{10}\.aspx$" or FileName endswith ".q7x", "ARTEX web shell", FileName matches regex artexLogRx, "ARTEX log in Temp",
+                               SHA256 in (artexHashes), strcat("ARTEX tool by hash: ", FileName), "winsvc.exe in ProgramData"),
                Path = FolderPath, ProcessCommandLine = InitiatingProcessCommandLine, AccountName = InitiatingProcessAccountName, AccountDomain = InitiatingProcessAccountDomain;
   union procs, files
   | summarize FirstSeen = min(Timestamp), LastSeen = max(Timestamp), Artifacts = make_set(Artifact, 10), Paths = make_set(Path, 20), ProcessCommandLine = take_any(ProcessCommandLine)
@@ -76,5 +93,5 @@ incidentConfiguration:
     matchingMethod: AllEntities
 suppressionEnabled: false
 suppressionDuration: 1h
-version: 1.0.0
+version: 1.1.0
 kind: Scheduled

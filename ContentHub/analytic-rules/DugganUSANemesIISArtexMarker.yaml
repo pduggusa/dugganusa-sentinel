@@ -20,14 +20,16 @@ relevantTechniques:
 - T1190
 query: |
   // Markers, each held to the position it appears in, so product names and ordinary words do not fire:
-  // artex-<intent number> (Microsoft), art18- comment prefix, C:\ProgramData\artx5v\, artx or artex as a parameter value (CrowdStrike).
+  // artex-<intent number> (Microsoft), art18- comment prefix, C:\ProgramData\artx5v\, artx or artex as a parameter value (CrowdStrike);
+  // NEMESIIS-RCE and NEMESIIS-END (CrowdStrike), NEMESIIS-R, NEMESIIS-EXEC and NEMESIIS-FILE (Infrawatch, December 11, 2026).
   let markerRx = @"(?i)(\bartex-\d{2,6}\b|\bart18-|\\programdata\\artx5v\\|(\s--?[a-z][\w-]{0,30}[ =:]|\s/[a-z][\w-]{0,30}:)\s*['""]?arte?x\b)";
+  let nemesiisMarkers = dynamic(["NEMESIIS-RCE", "NEMESIIS-END", "NEMESIIS-R", "NEMESIIS-EXEC", "NEMESIIS-FILE"]);
   DeviceProcessEvents
   | where Timestamp > ago(1h)
   | where ProcessCommandLine matches regex markerRx or FolderPath matches regex markerRx
-      or ProcessCommandLine has_any ("NEMESIIS-RCE", "NEMESIIS-END")
+      or ProcessCommandLine has_any (nemesiisMarkers)
   | extend Marker = case(
-      ProcessCommandLine has_any ("NEMESIIS-RCE", "NEMESIIS-END"), "NEMESIIS",
+      ProcessCommandLine has_any (nemesiisMarkers), "NEMESIIS",
       ProcessCommandLine matches regex @"(?i)\bartex-\d{2,6}\b", extract(@"(?i)\b(artex-\d{2,6})\b", 1, ProcessCommandLine),
       ProcessCommandLine matches regex @"(?i)\bart18-", "art18-",
       FolderPath matches regex @"(?i)\\programdata\\artx5v\\" or ProcessCommandLine matches regex @"(?i)\\programdata\\artx5v\\", "artx5v",
@@ -64,5 +66,5 @@ incidentConfiguration:
     matchingMethod: AllEntities
 suppressionEnabled: false
 suppressionDuration: 1h
-version: 1.1.0
+version: 1.2.0
 kind: Scheduled

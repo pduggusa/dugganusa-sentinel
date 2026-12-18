@@ -24,21 +24,29 @@ query: |
   let fwQuote = unicode_codepoints_to_string(dynamic([65282]));
   let paraSep = unicode_codepoints_to_string(dynamic([8233]));
   let nel = unicode_codepoints_to_string(dynamic([133]));
+  // Infrawatch (December 11, 2026), ARTEX operator: the exploit harness sends User-Agent "nemesiis-cve-2026-142748-poc";
+  // the scripts that call its web shells send exactly "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" with nothing after it
+  // (IIS logs spaces as "+"); the shells are named g<10 hex>.aspx or *.q7x.
+  let bareUA = dynamic(["Mozilla/5.0+(Windows+NT+10.0;+Win64;+x64)", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"]);
   W3CIISLog
   | where TimeGenerated > ago(lookback)
   | extend Uri = strcat(csUriStem, "?", csUriQuery)
   // The ASP.NET cookieless-session token, (X(...)) or (S(...)), is legitimate on its own; the exploit adds the
   // compiler breakout after it. Match the breakout in its encoded, decoded and IIS-logged (non-ASCII as "?") forms.
-  | where Uri matches regex @"\((X|S|A|F)\([^)]{0,64}\)\)"
-  // Encoded quotes and VB line terminators: UTF-8 percent forms and %u forms (curly and full-width quotes, U+2028, U+2029, NEL, CR, LF).
-  | where Uri matches regex @"(?i)%(E2%80%A[89]|C2%85|E2%80%9[CD]|EF%BC%82|0A|0D)|%u(2028|2029|0085|201C|201D|FF02)"
-      or Uri has_any ("End%20Sub", "End+Sub", "End Sub", "Sub%20New", "Sub+New", "Sub New", "HttpContext", "WinSxS", "NEMESIIS")
-      or Uri has lineSep or Uri has paraSep or Uri has nel or Uri has rightQuote or Uri has leftQuote or Uri has fwQuote
-      or Uri matches regex @'[\x{201C}\x{201D}\x{FF02}?"],1\)'
+  | extend Breakout = Uri matches regex @"\((X|S|A|F)\([^)]{0,64}\)\)"
+      and (Uri matches regex @"(?i)%(E2%80%A[89]|C2%85|E2%80%9[CD]|EF%BC%82|0A|0D)|%u(2028|2029|0085|201C|201D|FF02)"
+        or Uri has_any ("End%20Sub", "End+Sub", "End Sub", "Sub%20New", "Sub+New", "Sub New", "HttpContext", "WinSxS", "NEMESIIS")
+        or Uri has lineSep or Uri has paraSep or Uri has nel or Uri has rightQuote or Uri has leftQuote or Uri has fwQuote
+        or Uri matches regex @'[\x{201C}\x{201D}\x{FF02}?"],1\)')
+  | extend Harness = csUserAgent =~ "nemesiis-cve-2026-142748-poc",
+      Shell = csUriStem matches regex @"(?i)/g[0-9a-f]{10}\.aspx$" or csUriStem matches regex @"(?i)\.q7x$",
+      ShellCaller = csUserAgent in (bareUA) and csUriStem matches regex @"(?i)\.(aspx|ashx|q7x)$"
+  | where Breakout or Harness or Shell or ShellCaller
+  | extend Signal = case(Breakout, "exploit request", Harness, "ARTEX exploit harness user agent", Shell, "request to an ARTEX-shaped web shell", "ARTEX web-shell caller user agent")
   | summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Requests = count(), Statuses = make_set(scStatus, 10),
-      SampleUri = take_any(substring(Uri, 0, 400)), Sites = make_set(sSiteName, 10)
+      SampleUri = take_any(substring(Uri, 0, 400)), Sites = make_set(sSiteName, 10), Signals = make_set(Signal, 4)
       by Computer, cIP
-  | extend timestamp = LastSeen
+  | extend timestamp = LastSeen, SignalList = strcat_array(Signals, ", ")
 eventGroupingSettings:
   aggregationKind: AlertPerResult
 alertDetailsOverride:
@@ -46,6 +54,7 @@ alertDetailsOverride:
 customDetails:
   Requests: Requests
   SampleUri: SampleUri
+  Signals: SignalList
 entityMappings:
 - entityType: Host
   fieldMappings:
@@ -64,5 +73,5 @@ incidentConfiguration:
     matchingMethod: AllEntities
 suppressionEnabled: false
 suppressionDuration: 1h
-version: 1.1.0
+version: 1.2.0
 kind: Scheduled

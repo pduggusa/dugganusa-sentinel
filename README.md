@@ -47,7 +47,7 @@ These templates include Microsoft's partner usage attribution: it tells Microsof
 
 Microsoft's notice, as Microsoft words it: "When you deploy this template, Microsoft can identify the installation of DugganUSA LLC software with the deployed Azure resources. Microsoft can correlate these resources used to support the software. Microsoft collects this information to provide the best experiences with their products and to operate their business. The data is collected and governed by Microsoft's privacy policies, located at https://www.microsoft.com/trustcenter." ([Microsoft Learn: Azure customer usage attribution](https://learn.microsoft.com/en-us/partner-center/marketplace-offers/azure-partner-customer-usage-attribution))
 
-## Microsoft Sentinel Content hub solution: install it now (3.3.1)
+## Microsoft Sentinel Content hub solution: install it now (3.3.2)
 
 Microsoft merged version 3.2.2 of the **DugganUSA Threat Intelligence** solution into its Azure-Sentinel repository on December 16, 2026 ([PR #15880](https://github.com/Azure/Azure-Sentinel/pull/15880)). It has been live in [Microsoft Marketplace](https://marketplace.microsoft.com/en-us/product/dugganusa.azure-sentinel-solution-dugganusa) since December 17, 2026; a search inside the Sentinel Content hub may not show it yet. The package here is newer, 3.3.1, and adds the NemesIIS and ARTEX rules, which 3.2.2 does not have. The 3.3 package is built with Microsoft's own V3.1 packaging tool; version 3.3.0 passed its template checks (arm-ttk: 50 passed, 0 failed). You can install 3.3.1 into your Sentinel workspace from here, today:
 
